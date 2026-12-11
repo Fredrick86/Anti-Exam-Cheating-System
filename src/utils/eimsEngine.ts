@@ -1067,12 +1067,18 @@ export function triggerSensorTelemetryAlert(
   };
 }
 
+export interface IncidentEvidenceInput {
+  confiscatedItem?: string;
+  evidenceNotes?: string;
+}
+
 export function resolveLiveAlert(
   session: ExamSession,
   alertId: string,
   resolution: 'DISMISSED' | 'CONFIRMED',
   invigilator: UserAccount,
-  now = new Date().toISOString()
+  now = new Date().toISOString(),
+  evidence?: IncidentEvidenceInput
 ): { session: ExamSession; incident: DisciplinaryIncident | null } {
   const targetAlert = session.alerts.find((a) => a.id === alertId);
   if (!targetAlert || targetAlert.status !== 'ACTIVE') {
@@ -1115,6 +1121,8 @@ export function resolveLiveAlert(
       alertTitle: targetAlert.title,
       confidence: targetAlert.confidence,
       xaiReason: targetAlert.xaiReason,
+      confiscatedItem: evidence?.confiscatedItem?.trim() || 'None recorded',
+      evidenceNotes: evidence?.evidenceNotes?.trim() || '',
       detectedAt: targetAlert.timestamp,
       confirmedAt: now,
       confirmedByName: invigilator.fullName,
@@ -1141,6 +1149,8 @@ export function incidentsToCsv(incidents: DisciplinaryIncident[]): string {
     'Registration Number',
     'Violation Type',
     'AI Confidence (%)',
+    'Confiscated Item',
+    'Evidence Notes',
     'XAI Explanation',
     'Detected At',
     'Confirmed At',
@@ -1164,6 +1174,8 @@ export function incidentsToCsv(incidents: DisciplinaryIncident[]): string {
       inc.regNumber,
       inc.alertTitle,
       inc.confidence,
+      inc.confiscatedItem ?? 'None recorded',
+      inc.evidenceNotes ?? '',
       inc.xaiReason,
       inc.detectedAt,
       inc.confirmedAt,

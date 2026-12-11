@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { ExamSession } from '../types/eims';
+import type { DisciplinaryIncident, ExamSession } from '../types/eims';
 import { calculateAttendanceSummary, formatDeskLabel } from './eimsEngine';
 
 export interface AttendanceReportRow {
@@ -190,4 +190,59 @@ export function downloadAttendancePdf(session: ExamSession): AttendanceReportDat
 
   doc.save(report.filename);
   return report;
+}
+
+export function downloadIncidentsPdf(incidents: DisciplinaryIncident[]): void {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  doc.setFillColor(127, 29, 29);
+  doc.rect(0, 0, pageWidth, 24, "F");
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(14);
+  doc.text("AegisExam EIMS — Official Examination Malpractice & Disciplinary Log", 14, 11);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9.5);
+  doc.setTextColor(254, 202, 202);
+  doc.text(`Generated: ${new Date().toLocaleString()} · Total Confirmed Violations: ${incidents.length}`, 14, 18);
+
+  const body =
+    incidents.length > 0
+      ? incidents.map((inc, i) => [
+          String(i + 1),
+          inc.courseUnit,
+          inc.deskNumber !== null ? formatDeskLabel(inc.deskNumber) : "Gate",
+          `${inc.studentName}\n(${inc.regNumber})`,
+          inc.alertTitle,
+          inc.confiscatedItem || "None recorded",
+          inc.evidenceNotes || inc.xaiReason,
+          `${inc.confirmedByName}\n${new Date(inc.confirmedAt).toLocaleTimeString()}`,
+        ])
+      : [["—", "—", "—", "No confirmed disciplinary incidents recorded.", "—", "—", "—", "—"]];
+
+  autoTable(doc, {
+    startY: 30,
+    head: [["#", "Course Unit", "Desk", "Candidate", "Violation Type", "Confiscated Item", "Evidence Notes & XAI Findings", "Confirmed By"]],
+    body,
+    theme: "grid",
+    headStyles: {
+      fillColor: new Array(185, 28, 28) as [number, number, number],
+      textColor: new Array(255, 255, 255) as [number, number, number],
+      fontStyle: "bold",
+      fontSize: 8.5,
+    },
+    bodyStyles: {
+      fontSize: 8,
+      textColor: new Array(15, 23, 42) as [number, number, number],
+    },
+    alternateRowStyles: {
+      fillColor: new Array(254, 242, 242) as [number, number, number],
+    },
+  });
+
+  const dateSlug = new Date().toISOString().slice(0, 10);
+  doc.save(`disciplinary-incidents-${dateSlug}.pdf`);
 }

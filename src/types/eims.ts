@@ -99,6 +99,8 @@ export interface DisciplinaryIncident {
   alertTitle: string;
   confidence: number;
   xaiReason: string;
+  confiscatedItem?: string;
+  evidenceNotes?: string;
   detectedAt: string;
   confirmedAt: string;
   confirmedByName: string;

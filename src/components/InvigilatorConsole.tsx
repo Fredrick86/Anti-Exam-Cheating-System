@@ -41,9 +41,10 @@ import {
   resolveLiveAlert,
   startEmptyExamSession,
   triggerSensorTelemetryAlert,
+  type IncidentEvidenceInput,
   type TelemetryTriggerType,
 } from '../utils/eimsEngine';
-import { downloadAttendancePdf } from '../utils/pdfExport';
+import { downloadAttendancePdf, downloadIncidentsPdf } from '../utils/pdfExport';
 import { getShareableStudentUrl } from '../utils/wifiSync';
 import { AppShell, type NavItem } from './AppShell';
 import { CctvMonitorView } from './CctvMonitorView';
@@ -123,6 +124,9 @@ export function InvigilatorConsole({
   const [hasExplicitDeskTarget, setHasExplicitDeskTarget] = useState(false);
   const [telemetryMsg, setTelemetryMsg] = useState<string | null>(null);
   const [showResolvedAlerts, setShowResolvedAlerts] = useState(false);
+  const [confirmingAlertId, setConfirmingAlertId] = useState<string | null>(null);
+  const [confiscatedItem, setConfiscatedItem] = useState('None recorded');
+  const [evidenceNotes, setEvidenceNotes] = useState('');
   const [copiedStudentLink, setCopiedStudentLink] = useState<string | null>(null);
 
   const handleCopyStudentLink = async () => {
@@ -385,13 +389,27 @@ export function InvigilatorConsole({
     onUpdateSession(result.session);
   };
 
-  const handleResolveAlert = (alertId: string, resolution: 'DISMISSED' | 'CONFIRMED') => {
+  const handleResolveAlert = (
+    alertId: string,
+    resolution: 'DISMISSED' | 'CONFIRMED',
+    evidence?: IncidentEvidenceInput
+  ) => {
     if (!activeSession) return;
-    const result = resolveLiveAlert(activeSession, alertId, resolution, currentUser);
+    const result = resolveLiveAlert(
+      activeSession,
+      alertId,
+      resolution,
+      currentUser,
+      new Date().toISOString(),
+      evidence
+    );
     onUpdateSession(result.session);
     if (result.incident) {
       onAddIncident(result.incident);
     }
+    setConfirmingAlertId(null);
+    setConfiscatedItem('None recorded');
+    setEvidenceNotes('');
   };
 
   const handleEndSession = () => {
@@ -1031,24 +1049,86 @@ export function InvigilatorConsole({
                     </div>
 
                     {alert.status === 'ACTIVE' ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleResolveAlert(alert.id, 'DISMISSED')}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-200 whitespace-nowrap"
-                        >
-                          <XCircle className="h-3.5 w-3.5" />
-                          <span>Dismiss (False Positive)</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleResolveAlert(alert.id, 'CONFIRMED')}
-                          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500 whitespace-nowrap"
-                        >
-                          <AlertOctagon className="h-3.5 w-3.5" />
-                          <span>Confirm Violation &amp; Log</span>
-                        </button>
-                      </div>
+                      confirmingAlertId === alert.id ? (
+                        <div className="mt-3 space-y-2.5 rounded-xl border border-rose-500/40 bg-rose-950/30 p-3">
+                          <p className="text-xs font-bold text-rose-200">
+                            Record Disciplinary Evidence Before Logging
+                          </p>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                              Confiscated Item / Exhibit
+                            </label>
+                            <select
+                              value={confiscatedItem}
+                              onChange={(e) => setConfiscatedItem(e.target.value)}
+                              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-rose-500 focus:outline-none"
+                            >
+                              <option value="None recorded">None recorded</option>
+                              <option value="Smartphone / Mobile Device">Smartphone / Mobile Device</option>
+                              <option value="Smartwatch / Concealed Earbuds">Smartwatch / Concealed Earbuds</option>
+                              <option value="Unauthorized Notes (Mwakenya)">Unauthorized Notes (Mwakenya)</option>
+                              <option value="Forged / Another Student ID Card">Forged / Another Student ID Card</option>
+                              <option value="Programmable Calculator / Other">Programmable Calculator / Other</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[11px] font-semibold text-slate-300">
+                              Invigilator Witness Notes
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={evidenceNotes}
+                              onChange={(e) => setEvidenceNotes(e.target.value)}
+                              placeholder="Describe physical item found, seat observation, or candidate statement..."
+                              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:border-rose-500 focus:outline-none"
+                            />
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingAlertId(null)}
+                              className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleResolveAlert(alert.id, 'CONFIRMED', {
+                                  confiscatedItem,
+                                  evidenceNotes,
+                                })
+                              }
+                              className="flex-1 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
+                            >
+                              Save &amp; Confirm Incident
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleResolveAlert(alert.id, 'DISMISSED')}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition-colors hover:border-emerald-500/50 hover:text-emerald-200 whitespace-nowrap"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>Dismiss (False Positive)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmingAlertId(alert.id);
+                              setConfiscatedItem('None recorded');
+                              setEvidenceNotes('');
+                            }}
+                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500 whitespace-nowrap"
+                          >
+                            <AlertOctagon className="h-3.5 w-3.5" />
+                            <span>Confirm Violation &amp; Log</span>
+                          </button>
+                        </div>
+                      )
                     ) : (
                       <p className="mt-2.5 font-mono text-[11px] font-semibold text-slate-400">
                         Resolution: {alert.status === 'DISMISSED' ? 'Dismissed (False Positive)' : 'Confirmed & Logged'}
@@ -1367,13 +1447,25 @@ export function InvigilatorConsole({
 
           {activeTab === 'incidents' && (
             <section className="rounded-2xl border border-slate-800 bg-slate-900">
-              <div className="border-b border-slate-800 px-5 py-4">
-                <h2 className="text-base font-bold text-white">
-                  Confirmed Disciplinary Log ({incidents.length})
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Permanently saved incidents synced to Administrator Audit Logs.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Confirmed Disciplinary Log ({incidents.length})
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Permanently saved incidents synced to Administrator Audit Logs.
+                  </p>
+                </div>
+                {incidents.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => downloadIncidentsPdf(incidents)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500 whitespace-nowrap"
+                  >
+                    <Download className="h-3.5 w-3.5 shrink-0" />
+                    <span>Download Incidents PDF</span>
+                  </button>
+                )}
               </div>
 
               {incidents.length === 0 ? (
@@ -1403,6 +1495,16 @@ export function InvigilatorConsole({
                         <span className="font-mono text-xs text-amber-300 tabular-nums">
                           {inc.confidence}% AI · {new Date(inc.confirmedAt).toLocaleString()}
                         </span>
+                      </div>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-semibold text-amber-300">
+                          Confiscated Item: {inc.confiscatedItem || 'None recorded'}
+                        </span>
+                        {inc.evidenceNotes && (
+                          <span className="text-slate-200">
+                            <strong className="text-slate-300">Witness Notes:</strong> {inc.evidenceNotes}
+                          </span>
+                        )}
                       </div>
                       <p className="mt-2 text-xs leading-relaxed text-slate-400">{inc.xaiReason}</p>
                     </div>
