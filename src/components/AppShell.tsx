@@ -1,3 +1,4 @@
+import { AegisLogo } from './AegisLogo';
 import { useState, type ReactNode } from 'react';
 import {
   Bell,
