@@ -64,15 +64,7 @@ export function AuthScreen({ users, onAuthSuccess }: AuthScreenProps) {
           {/* Left Institutional Rail — echoing template sidebar */}
           <div className="flex flex-col justify-between border-b border-slate-800 bg-slate-900/95 p-8 lg:col-span-5 lg:border-b-0 lg:border-r">
             <div>
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                  <ShieldCheck className="h-6 w-6" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-bold tracking-tight text-white">AegisExam EIMS</h1>
-                  <p className="text-xs text-slate-400">University Integrity Console</p>
-                </div>
-              </div>
+              <AegisLogo size={44} subtitle="University Integrity Console" />
 
               <div className="mt-10 space-y-4">
                 <h2 className="text-2xl font-bold tracking-tight text-white text-balance">

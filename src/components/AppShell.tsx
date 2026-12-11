@@ -66,19 +66,10 @@ export function AppShell({
     <div className="flex h-full flex-col justify-between bg-slate-900 px-4 py-5 text-slate-100">
       <div>
         <div className="flex items-center justify-between px-2 pb-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="block text-base font-bold tracking-tight text-white whitespace-nowrap">
-                AegisExam
-              </span>
-              <span className="block text-[11px] font-medium text-slate-400 whitespace-nowrap">
-                {currentUser.role === 'ADMIN' ? 'Administrator Console' : 'Invigilator Operations'}
-              </span>
-            </div>
-          </div>
+          <AegisLogo
+            size={36}
+            subtitle={currentUser.role === 'ADMIN' ? 'Administrator Console' : 'Invigilator Operations'}
+          />
 
           <button
             type="button"

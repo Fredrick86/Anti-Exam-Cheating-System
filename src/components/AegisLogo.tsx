@@ -16,7 +16,7 @@ export function AegisLogo({
         height={size}
         viewBox="0 0 64 64"
         fill="none"
-        xmlns="http://w3.org"
+        xmlns="http://www.w3.org/2000/svg"
         className="shrink-0 drop-shadow-[0_0_12px_rgba(16,185,129,0.28)]"
         aria-hidden="true"
       >
