@@ -29,6 +29,63 @@ export interface AttendanceReportData {
   rows: AttendanceReportRow[];
 }
 
+
+function drawAegisLogoOnPdf(doc: jsPDF, x: number, y: number, size = 15): void {
+  // Scale factor from 108x105 viewBox (origin 405, 210)
+  const s = size / 105;
+  const tx = (vx: number) => x + (vx - 405) * s;
+  const ty = (vy: number) => y + (vy - 210) * s;
+
+  // Rounded dark square badge with emerald border
+  doc.setFillColor(15, 23, 42);
+  doc.setDrawColor(16, 185, 129);
+  doc.setLineWidth(4.5 * s);
+  doc.roundedRect(tx(413), ty(218), 92 * s, 89 * s, 18 * s, 18 * s, 'FD');
+
+  doc.setLineCap('round');
+
+  // Outer emerald upward curve: M416 298 C424 274, 439 246, 456 223
+  doc.setDrawColor(52, 211, 153);
+  doc.setLineWidth(4.5 * s);
+  doc.lines(
+    [
+      [
+        (424 - 416) * s,
+        (274 - 298) * s,
+        (439 - 416) * s,
+        (246 - 298) * s,
+        (456 - 416) * s,
+        (223 - 298) * s,
+      ],
+    ],
+    tx(416),
+    ty(298)
+  );
+
+  // Inner sky-blue parallel upward curve: M426 298 C434 275, 447 250, 462 228
+  doc.setDrawColor(56, 189, 248);
+  doc.setLineWidth(4 * s);
+  doc.lines(
+    [
+      [
+        (434 - 426) * s,
+        (275 - 298) * s,
+        (447 - 426) * s,
+        (250 - 298) * s,
+        (462 - 426) * s,
+        (228 - 298) * s,
+      ],
+    ],
+    tx(426),
+    ty(298)
+  );
+
+  // Straight white diagonal right leg: M444 226 L494 297
+  doc.setDrawColor(248, 250, 252);
+  doc.setLineWidth(4.5 * s);
+  doc.line(tx(444), ty(226), tx(494), ty(297));
+}
+
 function slugifyPart(input: string): string {
   return input
     .trim()
@@ -96,15 +153,17 @@ export function downloadAttendancePdf(session: ExamSession): AttendanceReportDat
   doc.setFillColor(15, 23, 42);
   doc.rect(0, 0, pageWidth, 26, 'F');
 
+  drawAegisLogoOnPdf(doc, 14, 5.5, 15);
+
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14);
-  doc.text(report.title, 14, 12);
+  doc.setFontSize(13.5);
+  doc.text(report.title, 33, 12);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.setTextColor(167, 243, 208);
-  doc.text(`Course Unit: ${report.courseUnit}`, 14, 19);
+  doc.text(`Course Unit: ${report.courseUnit}`, 33, 19);
 
   // Session Metadata block
   doc.setTextColor(30, 41, 59);
@@ -199,15 +258,17 @@ export function downloadIncidentsPdf(incidents: DisciplinaryIncident[]): void {
   doc.setFillColor(127, 29, 29);
   doc.rect(0, 0, pageWidth, 24, "F");
 
+  drawAegisLogoOnPdf(doc, 14, 4.5, 15);
+
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
-  doc.text("AegisExam EIMS — Official Examination Malpractice & Disciplinary Log", 14, 11);
+  doc.text("AegisExam EIMS — Official Examination Malpractice & Disciplinary Log", 33, 11);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(254, 202, 202);
-  doc.text(`Generated: ${new Date().toLocaleString()} · Total Confirmed Violations: ${incidents.length}`, 14, 18);
+  doc.text(`Generated: ${new Date().toLocaleString()} · Total Confirmed Violations: ${incidents.length}`, 33, 18);
 
   const body =
     incidents.length > 0
