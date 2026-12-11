@@ -23,7 +23,7 @@ test('captureCandidateDetailsFromQr extracts reg number and matched name', () =>
   const matched = captureCandidateDetailsFromQr('EXAMID:IN13/00128/25', students);
   assert.ok(matched);
   assert.equal(matched.regNumber, 'IN13/00128/25');
-  assert.equal(matched.fullName, 'Maxwel Kimaiyo');
+  assert.equal(matched.fullName, 'Maxwel Kimaiyo Wafula');
 
   const unknown = captureCandidateDetailsFromQr('EXAMID:FAKE/2025/999', students);
   assert.ok(unknown);

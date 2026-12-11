@@ -12,6 +12,8 @@ import {
   createSeedUsers,
   DEFAULT_HALL_CAPACITY,
   hashPassword,
+  MASTER_COMPUTER_SCIENCE_STUDENTS,
+  MAX_HALL_CAPACITY,
   PRIMARY_ADMIN_EMAIL,
   PRIMARY_ADMIN_PASSWORD,
   verifyPassword,
@@ -20,29 +22,18 @@ import {
 const KEYS = {
   USERS: 'eims_users_v1',
   CURRENT_USER_ID: 'eims_current_user_id_v1',
-  STUDENTS: 'eims_students_v2',
-  STUDENTS_MASTER_SEEDED: 'eims_master_students_seeded_v1',
+  STUDENTS: 'eims_students_v3',
+  STUDENTS_MASTER_SEEDED: 'eims_master_students_seeded_v3',
   ROOMS: 'eims_rooms_v1',
   ROOMS_SEEDED: 'eims_rooms_seeded_v1',
   HALL_SETTINGS: 'eims_hall_settings_v1',
+  HALL_CAPACITY_80_MIGRATED: 'eims_hall_capacity_80_migrated_v1',
   ACTIVE_SESSION: 'eims_active_session_v1',
+  COMPLETED_SESSIONS: 'eims_completed_sessions_v1',
   INCIDENTS: 'eims_incidents_v1',
 } as const;
 
-export const DEFAULT_MASTER_STUDENTS: ReadonlyArray<
-  Pick<StudentRecord, 'regNumber' | 'fullName' | 'programme'>
-> = [
-  { regNumber: 'IN13/00046/25', fullName: 'Peter Mogaka', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00128/25', fullName: 'Maxwel Kimaiyo', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00135/25', fullName: 'Dalton Njenga', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00173/25', fullName: 'Thieng Chivini', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00179/25', fullName: 'John Wasaka', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00080/25', fullName: 'John Njenga', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00055/25', fullName: 'Fredrick Ongwae', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00008/25', fullName: 'Paul Maina', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00170/25', fullName: 'Ronney Ochieng', programme: 'B.Sc. Software Engineering' },
-  { regNumber: 'IN13/00244/25', fullName: 'Collins Ogechi', programme: 'B.Sc. Software Engineering' },
-];
+export const DEFAULT_MASTER_STUDENTS = MASTER_COMPUTER_SCIENCE_STUDENTS;
 
 function safeReadJson<T>(key: string, fallback: T): T {
   try {
@@ -203,16 +194,51 @@ export function saveStudents(students: StudentRecord[]): void {
 
 export function loadHallSettings(): HallSettings {
   const stored = safeReadJson<HallSettings | null>(KEYS.HALL_SETTINGS, null);
+  let migratedTo80 = false;
+  try {
+    migratedTo80 = localStorage.getItem(KEYS.HALL_CAPACITY_80_MIGRATED) === 'true';
+  } catch {
+    migratedTo80 = false;
+  }
+
   if (!stored || typeof stored.capacity !== 'number' || stored.capacity < 1) {
     const initial: HallSettings = { capacity: DEFAULT_HALL_CAPACITY };
     safeWriteJson(KEYS.HALL_SETTINGS, initial);
+    try {
+      localStorage.setItem(KEYS.HALL_CAPACITY_80_MIGRATED, 'true');
+    } catch {
+      // Ignore
+    }
     return initial;
   }
-  return stored;
+
+  if (!migratedTo80) {
+    const upgradedCapacity =
+      stored.capacity === 16 || stored.capacity === 64
+        ? DEFAULT_HALL_CAPACITY
+        : Math.min(MAX_HALL_CAPACITY, stored.capacity);
+    const updated: HallSettings = { capacity: upgradedCapacity };
+    safeWriteJson(KEYS.HALL_SETTINGS, updated);
+    try {
+      localStorage.setItem(KEYS.HALL_CAPACITY_80_MIGRATED, 'true');
+    } catch {
+      // Ignore
+    }
+    return updated;
+  }
+
+  return {
+    capacity: Math.max(1, Math.min(MAX_HALL_CAPACITY, stored.capacity)),
+  };
 }
 
 export function saveHallSettings(settings: HallSettings): void {
   safeWriteJson(KEYS.HALL_SETTINGS, settings);
+  try {
+    localStorage.setItem(KEYS.HALL_CAPACITY_80_MIGRATED, 'true');
+  } catch {
+    // Ignore
+  }
 }
 
 export function loadActiveSession(): ExamSession | null {
@@ -229,6 +255,15 @@ export function saveActiveSession(session: ExamSession | null): void {
     return;
   }
   safeWriteJson(KEYS.ACTIVE_SESSION, session);
+}
+
+export function loadCompletedSessions(): ExamSession[] {
+  const stored = safeReadJson<ExamSession[] | null>(KEYS.COMPLETED_SESSIONS, null);
+  return Array.isArray(stored) ? stored : [];
+}
+
+export function saveCompletedSessions(sessions: ExamSession[]): void {
+  safeWriteJson(KEYS.COMPLETED_SESSIONS, sessions.slice(0, 20));
 }
 
 export function loadIncidents(): DisciplinaryIncident[] {

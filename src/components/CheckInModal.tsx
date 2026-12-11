@@ -121,7 +121,7 @@ export function CheckInModal({
               className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-300"
             >
               <MapPin className="h-3.5 w-3.5 text-emerald-400" />
-              <span>Assign Empty Examination Desk</span>
+              <span>Randomly Assigned Desk (Anti-Cheating)</span>
             </label>
             <select
               id="checkin-desk-select"
@@ -131,7 +131,7 @@ export function CheckInModal({
             >
               {emptyDesks.map((desk) => (
                 <option key={desk.deskNumber} value={desk.deskNumber}>
-                  {formatDeskLabel(desk.deskNumber)} — Unoccupied
+                  {formatDeskLabel(desk.deskNumber)} — Unoccupied{desk.deskNumber === suggestedDeskNumber ? ' (Randomly Selected)' : ''}
                 </option>
               ))}
             </select>

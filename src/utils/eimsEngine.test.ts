@@ -7,9 +7,11 @@ import {
   createSeedStudents,
   createSeedUsers,
   createStaffAccount,
+  DEFAULT_HALL_CAPACITY,
   hashPassword,
   incidentsToCsv,
   lookupCandidateForCheckIn,
+  MAX_HALL_CAPACITY,
   parseExamIdRegNumber,
   parseQrPayload,
   PRIMARY_ADMIN_EMAIL,
@@ -22,6 +24,7 @@ import {
   triggerSensorTelemetryAlert,
   verifyPassword,
 } from './eimsEngine';
+import { buildAttendanceReportData } from './pdfExport';
 
 test('primary admin login resolves strictly to ADMIN', () => {
   const users = createSeedUsers();
@@ -53,14 +56,17 @@ test('sign up creates INVIGILATOR and rejects duplicate or invalid emails', () =
   assert.equal(loginRes.user?.role, 'INVIGILATOR');
 });
 
-test('exam session starts 100% empty and assigns desks only on valid QR scan', () => {
+test('exam session starts 100% empty with 80 desks and assigns desks only on valid QR scan', () => {
   const users = createSeedUsers();
   const invig = registerInvigilatorAccount(users, 'Invigilator One', 'inv1@uni.edu', 'pass1234').user!;
   const students = createSeedStudents();
-  assert.equal(students.length, 10);
+  assert.equal(students.length, 114);
+  assert.equal(students.every((s) => s.programme === 'B.Sc. Computer Science'), true);
+  assert.equal(DEFAULT_HALL_CAPACITY, 80);
+  assert.equal(MAX_HALL_CAPACITY, 80);
 
-  const session = startEmptyExamSession('COMP 301 - System Analysis & Design', invig, 16);
-  assert.equal(session.desks.length, 16);
+  const session = startEmptyExamSession('COMP 301 - System Analysis & Design', invig, 80);
+  assert.equal(session.desks.length, 80);
   assert.equal(session.desks.every((d) => d.status === 'EMPTY' && d.student === null), true);
   assert.equal(session.alerts.length, 0);
 
@@ -159,13 +165,13 @@ test('sensor telemetry alert can be dismissed to restore green or confirmed into
   const triggered2 = triggerSensorTelemetryAlert(dismissed.session, 1, 'SMARTWATCH_GAZE_ANOMALY');
   const confirmed = resolveLiveAlert(triggered2.session, triggered2.alert!.id, 'CONFIRMED', invig);
   assert.ok(confirmed.incident);
-  assert.equal(confirmed.incident.studentName, 'Maxwel Kimaiyo');
+  assert.equal(confirmed.incident.studentName, 'Maxwel Kimaiyo Wafula');
   assert.equal(confirmed.incident.courseUnit, 'COMP 305 - Database Systems');
   assert.equal(confirmed.session.desks[0].status, 'VERIFIED');
   assert.equal(confirmed.session.desks[0].confirmedIncidentCount, 1);
 
   const csv = incidentsToCsv([confirmed.incident]);
-  assert.match(csv, /Maxwel Kimaiyo/);
+  assert.match(csv, /Maxwel Kimaiyo Wafula/);
   assert.match(csv, /IN13\/00128\/25/);
 });
 
@@ -240,4 +246,29 @@ test('calculateAttendanceSummary computes assigned vs empty percentages in real 
   assert.equal(summary2.emptyDesks, 14);
   assert.equal(summary2.assignedPercent, 12.5);
   assert.equal(summary2.emptyPercent, 87.5);
+});
+
+test('buildAttendanceReportData exports checked-in candidates and 80-desk summary for PDF generation', () => {
+  const users = createSeedUsers();
+  const invig = registerInvigilatorAccount(users, 'Dr. Jane Doe', 'jane@uni.edu', 'pass1234').user!;
+  const students = createSeedStudents();
+
+  const session = startEmptyExamSession('COMP 301 - System Analysis & Design', invig, 80, {
+    roomCode: 'TC 32',
+    building: 'TC Building',
+  });
+  const scan1 = processQrScan(session, students, 'EXAMID:IN13/00206/25');
+  const scan2 = processQrScan(scan1.session, students, 'EXAMID:IN13/00128/25');
+
+  const report = buildAttendanceReportData(scan2.session, '2026-12-09T10:00:00.000Z');
+  assert.equal(report.totalDesks, 80);
+  assert.equal(report.assignedDesks, 2);
+  assert.equal(report.emptyDesks, 78);
+  assert.equal(report.assignedPercent, 2.5);
+  assert.equal(report.emptyPercent, 97.5);
+  assert.equal(report.filename, 'attendance-tc-32-comp-301-2026-12-09.pdf');
+  assert.equal(report.rows.length, 2);
+  assert.equal(report.rows[0].fullName, 'Purity Kemunto');
+  assert.equal(report.rows[0].programme, 'B.Sc. Computer Science');
+  assert.equal(report.rows[1].fullName, 'Maxwel Kimaiyo Wafula');
 });

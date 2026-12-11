@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Barcode, Check, Copy, Printer, QrCode, ScanLine, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Barcode, Check, Copy, Printer, ScanLine, Search, X } from 'lucide-react';
 import type { StudentRecord } from '../types/eims';
 import { formatQrPayload } from '../utils/eimsEngine';
 import { BarcodeImage } from './BarcodeImage';
@@ -24,6 +24,24 @@ export function QrBadgesModal({
 }: QrBadgesModalProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [badgeFormat, setBadgeFormat] = useState<BadgeFormat>('dual');
+  const [badgeQuery, setBadgeQuery] = useState('');
+  const [showAllBadges, setShowAllBadges] = useState(false);
+
+  const filteredStudents = useMemo(() => {
+    const q = badgeQuery.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter(
+      (s) =>
+        s.fullName.toLowerCase().includes(q) ||
+        s.regNumber.toLowerCase().includes(q) ||
+        s.programme.toLowerCase().includes(q)
+    );
+  }, [students, badgeQuery]);
+
+  const displayedStudents = useMemo(() => {
+    if (showAllBadges || badgeQuery.trim().length > 0) return filteredStudents;
+    return filteredStudents.slice(0, 24);
+  }, [filteredStudents, showAllBadges, badgeQuery]);
 
   if (!isOpen) return null;
 
@@ -121,13 +139,38 @@ export function QrBadgesModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
-          {students.length === 0 ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+              <input
+                type="search"
+                aria-label="Filter candidate badges"
+                value={badgeQuery}
+                onChange={(e) => setBadgeQuery(e.target.value)}
+                placeholder="Search student name or registration number..."
+                className="w-full rounded-xl border border-slate-800 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+              />
+            </div>
+            {filteredStudents.length > 24 && badgeQuery.trim().length === 0 && (
+              <button
+                type="button"
+                onClick={() => setShowAllBadges((p) => !p)}
+                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 whitespace-nowrap"
+              >
+                {showAllBadges
+                  ? 'Show First 24'
+                  : `Show All (${filteredStudents.length})`}
+              </button>
+            )}
+          </div>
+
+          {displayedStudents.length === 0 ? (
             <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-8 text-center text-sm text-slate-400">
-              No candidates are currently registered in the Master University Database.
+              No matching candidates found in the Master University Database.
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {students.map((student) => {
+              {displayedStudents.map((student) => {
                 const qrPayload = formatQrPayload(student.regNumber);
                 const barcodePayload = student.regNumber.trim().toUpperCase();
                 const isCheckedIn = checkedInRegNumbers?.has(barcodePayload);

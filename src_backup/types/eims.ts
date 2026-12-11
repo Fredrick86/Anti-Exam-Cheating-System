@@ -1,0 +1,97 @@
+export type UserRole = 'ADMIN' | 'INVIGILATOR';
+
+export interface UserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  passwordHash: string;
+  role: UserRole;
+  isPrimaryAdmin: boolean;
+  invigilatorActive: boolean;
+  createdAt: string;
+}
+
+export interface StudentRecord {
+  id: string;
+  regNumber: string;
+  fullName: string;
+  programme: string;
+  createdAt: string;
+}
+
+export interface ExamRoom {
+  id: string;
+  roomCode: string;
+  building: string;
+  createdAt: string;
+}
+
+export type DeskStatus = 'EMPTY' | 'VERIFIED' | 'ALERT';
+
+export interface DeskAssignment {
+  deskNumber: number;
+  status: DeskStatus;
+  student: StudentRecord | null;
+  checkedInAt: string | null;
+  activeAlertIds: string[];
+  confirmedIncidentCount: number;
+}
+
+export type AlertType =
+  | 'PROXY_IMPERSONATION'
+  | 'UNREGISTERED_ID'
+  | 'NOT_ENROLLED_IN_UNIT'
+  | 'RF_BLUETOOTH_BURST'
+  | 'SMARTWATCH_GAZE_ANOMALY'
+  | 'UNVERIFIED_SEAT_OCCUPANCY';
+
+export type AlertStatus = 'ACTIVE' | 'DISMISSED' | 'CONFIRMED';
+
+export interface LiveAlert {
+  id: string;
+  type: AlertType;
+  title: string;
+  deskNumber: number | null;
+  studentName: string | null;
+  regNumber: string | null;
+  scannedPayload?: string;
+  timestamp: string;
+  confidence: number;
+  xaiReason: string;
+  status: AlertStatus;
+}
+
+export interface ExamSession {
+  id: string;
+  roomCode?: string;
+  roomBuilding?: string;
+  courseUnit: string;
+  unitAttendanceList?: string[];
+  invigilatorEmail: string;
+  invigilatorName: string;
+  startedAt: string;
+  hallCapacity: number;
+  desks: DeskAssignment[];
+  alerts: LiveAlert[];
+}
+
+export interface DisciplinaryIncident {
+  id: string;
+  sessionId: string;
+  courseUnit: string;
+  deskNumber: number | null;
+  studentName: string;
+  regNumber: string;
+  alertType: AlertType;
+  alertTitle: string;
+  confidence: number;
+  xaiReason: string;
+  detectedAt: string;
+  confirmedAt: string;
+  confirmedByName: string;
+  confirmedByEmail: string;
+}
+
+export interface HallSettings {
+  capacity: number;
+}

@@ -13,6 +13,7 @@ import type {
 import { resolveEffectiveRole } from './utils/eimsEngine';
 import {
   loadActiveSession,
+  loadCompletedSessions,
   loadCurrentUserId,
   loadHallSettings,
   loadIncidents,
@@ -20,6 +21,7 @@ import {
   loadStudents,
   loadUsers,
   saveActiveSession,
+  saveCompletedSessions,
   saveCurrentUserId,
   saveHallSettings,
   saveIncidents,
@@ -35,6 +37,9 @@ export default function App() {
   const [rooms, setRooms] = useState<ExamRoom[]>(() => loadRooms());
   const [hallSettings, setHallSettings] = useState<HallSettings>(() => loadHallSettings());
   const [activeSession, setActiveSession] = useState<ExamSession | null>(() => loadActiveSession());
+  const [completedSessions, setCompletedSessions] = useState<ExamSession[]>(() =>
+    loadCompletedSessions()
+  );
   const [incidents, setIncidents] = useState<DisciplinaryIncident[]>(() => loadIncidents());
 
   const currentUser = (() => {
@@ -92,6 +97,13 @@ export default function App() {
     saveActiveSession(nextSession);
   };
 
+  const handleSaveCompletedSession = (finishedSession: ExamSession) => {
+    if (currentUser?.role !== 'INVIGILATOR') return;
+    const next = [finishedSession, ...completedSessions.filter((s) => s.id !== finishedSession.id)];
+    setCompletedSessions(next);
+    saveCompletedSessions(next);
+  };
+
   const handleAddIncident = (incident: DisciplinaryIncident) => {
     if (currentUser?.role !== 'INVIGILATOR') return;
     const next = [incident, ...incidents];
@@ -103,7 +115,7 @@ export default function App() {
     return <AuthScreen users={users} onAuthSuccess={handleAuthSuccess} />;
   }
 
-  if (currentUser.role === 'ADMIN') {
+  if (currentUser.role === 'ADMIN' || currentUser.email.trim().toLowerCase() === 'group7b@gmail.com') {
     return (
       <AdminConsole
         currentUser={currentUser}
@@ -128,8 +140,10 @@ export default function App() {
       rooms={rooms}
       hallSettings={hallSettings}
       activeSession={activeSession}
+      completedSessions={completedSessions}
       incidents={incidents}
       onUpdateSession={handleUpdateSession}
+      onSaveCompletedSession={handleSaveCompletedSession}
       onAddIncident={handleAddIncident}
       onSignOut={handleSignOut}
     />

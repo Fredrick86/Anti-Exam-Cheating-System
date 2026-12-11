@@ -47,16 +47,9 @@ type BarcodeDetectorCtor = new (options?: {
 }) => BarcodeDetectorLike;
 
 const SUPPORTED_FORMATS = [
+  Html5QrcodeSupportedFormats.QR_CODE,
   Html5QrcodeSupportedFormats.CODE_128,
   Html5QrcodeSupportedFormats.CODE_39,
-  Html5QrcodeSupportedFormats.CODE_93,
-  Html5QrcodeSupportedFormats.CODABAR,
-  Html5QrcodeSupportedFormats.EAN_13,
-  Html5QrcodeSupportedFormats.EAN_8,
-  Html5QrcodeSupportedFormats.ITF,
-  Html5QrcodeSupportedFormats.UPC_A,
-  Html5QrcodeSupportedFormats.UPC_E,
-  Html5QrcodeSupportedFormats.QR_CODE,
 ];
 
 const NATIVE_BARCODE_FORMATS = [
@@ -72,6 +65,38 @@ const NATIVE_BARCODE_FORMATS = [
   'qr_code',
 ];
 
+function playScanTone(ok: boolean) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    if (ok) {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.2);
+    } else {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
+      osc.frequency.setValueAtTime(165, ctx.currentTime + 0.16);
+      gain.gain.setValueAtTime(0.25, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.38);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.38);
+    }
+  } catch {
+    // Ignore audio context restrictions before user gesture
+  }
+}
+
 export function QrScannerPanel({
   desks,
   regInputValue,
@@ -82,7 +107,7 @@ export function QrScannerPanel({
   onOpenBadgesModal,
 }: QrScannerPanelProps) {
   const [preferredDesk, setPreferredDesk] = useState<string>('auto');
-  const [scanMode, setScanMode] = useState<ScanFrameMode>('barcode1d');
+  const [scanMode, setScanMode] = useState<ScanFrameMode>('qr2d');
   const [cameraActive, setCameraActive] = useState(false);
   const [cameras, setCameras] = useState<CameraOption[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
@@ -157,7 +182,7 @@ export function QrScannerPanel({
       lastDecodedRef.current &&
       (lastDecodedRef.current.payload === decodedText ||
         lastDecodedRef.current.payload === extractedReg) &&
-      now - lastDecodedRef.current.at < 3000
+      now - lastDecodedRef.current.at < 2000
     ) {
       return;
     }
@@ -173,8 +198,42 @@ export function QrScannerPanel({
         ? undefined
         : Number.parseInt(preferredDeskRef.current, 10);
     const result = onScanRef.current(decodedText, deskNum);
+    playScanTone(result.ok);
     setLocalFeedback({ ok: result.ok, message: result.message });
   };
+
+  const handleDecodedRef = useRef(handleDecodedPayload);
+  handleDecodedRef.current = handleDecodedPayload;
+
+  useEffect(() => {
+    let buffer = "";
+    let lastKeyAt = 0;
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isField =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (isField) return;
+
+      const now = Date.now();
+      if (now - lastKeyAt > 80) buffer = "";
+      lastKeyAt = now;
+
+      if (e.key === "Enter" && buffer.length >= 5) {
+        e.preventDefault();
+        const scanned = buffer;
+        buffer = "";
+        handleDecodedRef.current(scanned, true);
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        buffer += e.key;
+      }
+    };
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, []);
 
   const startNativeDetectorLoop = () => {
     stopNativeDetectorLoop();
@@ -238,7 +297,7 @@ export function QrScannerPanel({
       } finally {
         inFlight = false;
       }
-    }, 150);
+    }, 100);
   };
 
   const startCamera = async (overrideCameraId?: string) => {
@@ -252,9 +311,9 @@ export function QrScannerPanel({
 
       const html5Qr = new Html5Qrcode('eims-qr-reader', {
         formatsToSupport: SUPPORTED_FORMATS,
-        useBarCodeDetectorIfSupported: true,
+        useBarCodeDetectorIfSupported: false,
         experimentalFeatures: {
-          useBarCodeDetectorIfSupported: true,
+          useBarCodeDetectorIfSupported: false,
         },
         verbose: false,
       });
@@ -265,34 +324,21 @@ export function QrScannerPanel({
       const videoConstraints: MediaTrackConstraints = targetDeviceId
         ? {
             deviceId: { exact: targetDeviceId },
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            width: { ideal: 640 },
+            height: { ideal: 480 },
           }
         : {
-            facingMode: 'environment',
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
+            facingMode: 'user',
+            width: { ideal: 640 },
+            height: { ideal: 480 },
           };
 
       await html5Qr.start(
-        targetDeviceId ? { deviceId: { exact: targetDeviceId } } : { facingMode: 'environment' },
+        targetDeviceId ? { deviceId: { exact: targetDeviceId } } : { facingMode: 'user' },
         {
-          fps: 20,
-          disableFlip: false,
+          fps: 15,
+          disableFlip: true,
           videoConstraints,
-          qrbox: (viewfinderWidth, viewfinderHeight) => {
-            if (scanMode === 'barcode1d') {
-              return {
-                width: Math.max(220, Math.floor(viewfinderWidth * 0.94)),
-                height: Math.max(130, Math.floor(viewfinderHeight * 0.78)),
-              };
-            }
-            const side = Math.max(
-              180,
-              Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.8)
-            );
-            return { width: side, height: side };
-          },
         },
         (decodedText) => {
           handleDecodedPayload(decodedText, false);
@@ -319,12 +365,13 @@ export function QrScannerPanel({
       } catch {
         // Ignore camera enumeration failures
       }
-    } catch {
+    } catch (err) {
       stopNativeDetectorLoop();
       setCameraActive(false);
       scannerRef.current = null;
+      const detail = err instanceof Error ? err.message : String(err);
       setCameraError(
-        'Webcam unavailable or permission denied. Use Quick ID Input, Scan ID Photo, or the ID Badges modal.'
+        `Camera error (${detail}). Ensure camera permission is allowed and open via http://localhost.`
       );
     }
   };
@@ -375,6 +422,7 @@ export function QrScannerPanel({
     const deskNum =
       preferredDesk === 'auto' ? undefined : Number.parseInt(preferredDesk, 10);
     const result = onScanPayload(regInputValue, deskNum);
+    playScanTone(result.ok);
     setLocalFeedback({ ok: result.ok, message: result.message });
   };
 

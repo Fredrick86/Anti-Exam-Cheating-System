@@ -276,10 +276,10 @@ export function AdminConsole({
     e.preventDefault();
     setCapacityMsg(null);
     const parsed = Number.parseInt(capacityInput, 10);
-    if (Number.isNaN(parsed) || parsed < 4 || parsed > 64) {
+    if (Number.isNaN(parsed) || parsed < 4 || parsed > 80) {
       setCapacityMsg({
         type: 'err',
-        text: 'Hall capacity must be a whole number between 4 and 64 desks.',
+        text: 'Hall capacity must be a whole number between 4 and 80 desks.',
       });
       return;
     }
@@ -520,9 +520,9 @@ export function AdminConsole({
                 No matching candidates found in the master registry.
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="max-h-[580px] overflow-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold text-slate-400">
+                  <thead className="sticky top-0 border-b border-slate-800 bg-slate-950 text-xs font-semibold text-slate-400">
                     <tr>
                       <th className="px-5 py-3">Registration No.</th>
                       <th className="px-5 py-3">Candidate Name</th>
@@ -920,7 +920,7 @@ export function AdminConsole({
             <h2 className="text-base font-bold text-white">Physical Hall Desk Capacity</h2>
             <p className="mt-1 text-xs text-slate-400">
               Set the total physical desks available when an Invigilator initializes a new
-              examination session. Default is 16 desks.
+              examination session. Default is 80 desks.
             </p>
 
             {capacityMsg && (
@@ -947,13 +947,13 @@ export function AdminConsole({
                   htmlFor="hall-capacity-input"
                   className="mb-1 block text-xs font-semibold text-slate-300"
                 >
-                  Number of Desks (4 – 64)
+                  Number of Desks (4 – 80)
                 </label>
                 <input
                   id="hall-capacity-input"
                   type="number"
                   min={4}
-                  max={64}
+                  max={2500}
                   value={capacityInput}
                   onChange={(e) => setCapacityInput(e.target.value)}
                   className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 font-mono text-sm text-white tabular-nums focus:border-emerald-500 focus:outline-none"
@@ -986,7 +986,7 @@ export function AdminConsole({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid max-h-[540px] grid-cols-2 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4">
               {Array.from({ length: hallSettings.capacity }, (_, i) => i + 1).map((num) => (
                 <div
                   key={num}

@@ -17,6 +17,10 @@ export interface StudentRecord {
   fullName: string;
   programme: string;
   createdAt: string;
+  hoursAttended?: number;
+  totalHours?: number;
+  attendancePercentage?: number;
+  eligible?: boolean;
 }
 
 export interface ExamRoom {
@@ -28,9 +32,14 @@ export interface ExamRoom {
 
 export type DeskStatus = 'EMPTY' | 'VERIFIED' | 'ALERT';
 
+export interface UnitRosterEntry {
+  courseUnit: string()
+  regNumbers: string[];
+}
+ 
 export interface DeskAssignment {
   deskNumber: number;
-  status: DeskStatus;
+  status: 'EMPTY' | 'VERIFIED' | 'ALERT'
   student: StudentRecord | null;
   checkedInAt: string | null;
   activeAlertIds: string[];
@@ -40,6 +49,8 @@ export interface DeskAssignment {
 export type AlertType =
   | 'PROXY_IMPERSONATION'
   | 'UNREGISTERED_ID'
+  | 'NOT_ENROLLED_IN_UNIT'
+  | 'ATTENDANCE_BARRED'
   | 'RF_BLUETOOTH_BURST'
   | 'SMARTWATCH_GAZE_ANOMALY'
   | 'UNVERIFIED_SEAT_OCCUPANCY';
@@ -65,6 +76,7 @@ export interface ExamSession {
   roomCode?: string;
   roomBuilding?: string;
   courseUnit: string;
+  unitAttendanceList?: string[];
   invigilatorEmail: string;
   invigilatorName: string;
   startedAt: string;

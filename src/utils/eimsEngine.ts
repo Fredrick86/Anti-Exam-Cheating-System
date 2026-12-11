@@ -12,7 +12,8 @@ import type {
 
 export const PRIMARY_ADMIN_EMAIL = 'group7b@gmail.com';
 export const PRIMARY_ADMIN_PASSWORD = '987654321';
-export const DEFAULT_HALL_CAPACITY = 16;
+export const DEFAULT_HALL_CAPACITY = 80;
+export const MAX_HALL_CAPACITY = 80;
 
 export const PRESET_COURSE_UNITS = [
   'COMP 301 - System Analysis & Design',
@@ -168,79 +169,133 @@ export function createSeedUsers(now = new Date().toISOString()): UserAccount[] {
   ];
 }
 
+export const MASTER_COMPUTER_SCIENCE_STUDENTS: ReadonlyArray<
+  Pick<StudentRecord, 'regNumber' | 'fullName' | 'programme'>
+> = [
+  { regNumber: 'IN13/00206/25', fullName: 'Purity Kemunto', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00186/25', fullName: 'Humphrey Okoth', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00150/25', fullName: 'Zablon Junior', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00150/25', fullName: 'Brian Ombambia', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00197/25', fullName: 'Bright Mokaya', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00205/25', fullName: 'Brian Osoro', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00207/25', fullName: 'Clinton Ouko', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00202/25', fullName: 'Japhet Nyachio', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00193/25', fullName: 'Filbert Bosire', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00148/25', fullName: 'Emmanuel Kibiwott', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00176/25', fullName: 'Marion Chloe', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00187/25', fullName: 'Ayako Ernest', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00166/23', fullName: 'Dalton Marube', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00127/25', fullName: 'Doreen Bahati', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00089/25', fullName: 'Sheila Kimani', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00083/25', fullName: 'Rahma Nyambura', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00138/25', fullName: 'Wayne Osoro', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00204/25', fullName: 'Benard Odhiambo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00162/25', fullName: 'David Akoyi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00143/25', fullName: 'Laurine Cherotich', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00152/25', fullName: 'Faith Chepkemoi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00130/25', fullName: 'Esther Nyanchama', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00203/25', fullName: 'Caleb Omwamba', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00016/25', fullName: 'Shem Douglas', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00108/25', fullName: 'Kevin Maranga', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00116/25', fullName: 'Selah Kayanzi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00167/25', fullName: 'Jefferson Dipondo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00215/25', fullName: 'Abed Koech', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00191/25', fullName: 'Jaspher Omari', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00136/25', fullName: 'John Kamau', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00165/25', fullName: 'Isaac Kiama', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00133/25', fullName: 'Charles Akashar', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00132/25', fullName: 'Kevin Kiprotich', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00185/25', fullName: 'Maurice Langa', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00163/25', fullName: 'Emmanuel Brian', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00158/25', fullName: 'Xaviar Barasa', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00184/25', fullName: 'Wendy Achieng', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00171/25', fullName: 'Gloria Luyali', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00210/25', fullName: 'Brian Omondi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00124/25', fullName: 'Samuel Chonjo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00209/25', fullName: 'Martin Otieno', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00218/25', fullName: 'Douglas Mwebi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00125/25', fullName: 'Ezra Ngetich', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00123/25', fullName: 'Kelvin Kipkirui', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00164/25', fullName: 'Collins Wandera', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00129/25', fullName: 'Elisha Tarus', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00110/25', fullName: 'David Onyadi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00146/25', fullName: 'Dancan Kipngeno', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00211/25', fullName: 'Edward Barak', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00119/25', fullName: 'Mokeira Derick', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00183/25', fullName: 'Alphonce Oduor', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00106/25', fullName: 'Austine Oduor', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00140/25', fullName: 'John Mbote', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00112/25', fullName: 'Amos Mogaka', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00113/25', fullName: 'Mangeyi Hellen', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00118/25', fullName: 'Dorcas Chepkirui', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00008/25', fullName: 'Paul Maina', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00128/25', fullName: 'Maxwel Kimaiyo Wafula', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00135/25', fullName: 'Dalton Njenga', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00046/25', fullName: 'Peter Mogaka', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00173/25', fullName: 'Thiery Chivini', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00179/25', fullName: 'John Wasaka', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00080/25', fullName: 'John Njenga', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00055/25', fullName: 'Fredrick Ongware', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00170/25', fullName: 'Ronney Ochieng', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00244/25', fullName: 'Collins Ogechi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00011/25', fullName: 'Mogoi Clinton', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00043/25', fullName: 'Samwel Nyabuto', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/0047/25', fullName: 'Bilgah Mokaya', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00033/25', fullName: 'Humphrey Okoth', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00192/25', fullName: 'Brian Nchaga', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00008/25', fullName: 'Caleb Mokaya', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00020/25', fullName: 'Geoffrey Otieno', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00057/25', fullName: 'Faith Madafu', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00034/25', fullName: 'Benard Opingo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00030/25', fullName: 'Doncarlos Ouma', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00005/25', fullName: 'Collins Moseti', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00012/25', fullName: 'Joseph Nyakundi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00062/25', fullName: 'Pascal Andima', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00085/23', fullName: 'Mary Atieno', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00063/25', fullName: 'Nicholas Achuka', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00077/25', fullName: 'Tom Senna', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00002/25', fullName: 'Sydney Omondi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00003/25', fullName: 'Enock Nyagoto', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00052/25', fullName: 'Fred Ontieri', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00045/25', fullName: 'Mark Kerina', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00061/25', fullName: 'Mstapha Haji', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00091/23', fullName: 'Mercy Kerubo Nyangau', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00051/25', fullName: 'Naomi Bosibori', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00019/25', fullName: 'Michael Ondiri', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00031/25', fullName: 'Migwa Hulder', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00076/25', fullName: 'Wilson Salash', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00072/23', fullName: 'Yvonne Bosire', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00026/22', fullName: 'Samuel Okochi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00014/24', fullName: 'Brian Kireru', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00013/25', fullName: 'Shalom Morara', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00097/25', fullName: 'John Kyalo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00096/25', fullName: 'Henry Nzioka', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00087/25', fullName: 'Brian Willy', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00084/25', fullName: 'Sebastian Mule', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/000094/25', fullName: 'Dennis Mwanzia', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00074/25', fullName: 'Hamuel Muguro', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00064/25', fullName: 'Alfred Oketch', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00042/25', fullName: 'Albert Annan', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00027/25', fullName: 'Kevin Nyangila', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00036/25', fullName: 'Yvonne Lydia', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00029/25', fullName: 'Hillary Okelo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00065/25', fullName: 'Cliff Omondi', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00035/25', fullName: 'Dancan ouma', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00038/25', fullName: 'Lameck Oduor', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00037/25', fullName: 'Reagan Osure', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00099/25', fullName: 'Anthony Muendo', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00079/25', fullName: 'Thindi Grace', programme: 'B.Sc. Computer Science' },
+  { regNumber: 'IN13/00023/25', fullName: 'Tom Ojijo', programme: 'B.Sc. Computer Science' },
+];
+
 export function createSeedStudents(now = new Date().toISOString()): StudentRecord[] {
-  return [
-    {
-      id: 'stu-001',
-      regNumber: 'IN13/00046/25',
-      fullName: 'Peter Mogaka',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-002',
-      regNumber: 'IN13/00128/25',
-      fullName: 'Maxwel Kimaiyo',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-003',
-      regNumber: 'IN13/00135/25',
-      fullName: 'Dalton Njenga',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-004',
-      regNumber: 'IN13/00173/25',
-      fullName: 'Thieng Chivini',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-005',
-      regNumber: 'IN13/00179/25',
-      fullName: 'John Wasaka',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-006',
-      regNumber: 'IN13/00080/25',
-      fullName: 'John Njenga',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-007',
-      regNumber: 'IN13/00055/25',
-      fullName: 'Fredrick Ongwae',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-008',
-      regNumber: 'IN13/00008/25',
-      fullName: 'Paul Maina',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-009',
-      regNumber: 'IN13/00170/25',
-      fullName: 'Ronney Ochieng',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-    {
-      id: 'stu-010',
-      regNumber: 'IN13/00244/25',
-      fullName: 'Collins Ogechi',
-      programme: 'B.Sc. Software Engineering',
-      createdAt: now,
-    },
-  ];
+  return MASTER_COMPUTER_SCIENCE_STUDENTS.map((student, index) => ({
+    id: `stu-${String(index + 1).padStart(3, '0')}`,
+    regNumber: student.regNumber,
+    fullName: student.fullName,
+    programme: student.programme,
+    createdAt: now,
+  }));
 }
 
 export interface AuthResult {
@@ -374,7 +429,7 @@ export function createStaffAccount(
 }
 
 export function createEmptyDesks(capacity: number): DeskAssignment[] {
-  const safeCapacity = Math.max(1, Math.min(64, Math.floor(capacity)));
+  const safeCapacity = Math.max(1, Math.min(MAX_HALL_CAPACITY, Math.floor(capacity)));
   return Array.from({ length: safeCapacity }, (_, index) => ({
     deskNumber: index + 1,
     status: 'EMPTY',
@@ -437,18 +492,62 @@ export function registerExamRoom(
   };
 }
 
+export function parseAttendanceList(rawInput: string): string[] {
+  const tokens = rawInput
+    .split(/[\r\n,;|\t]+/)
+    .map((item) => item.trim().replace(/^["'*]+|["'*]+$/g, '').trim())
+    .filter(Boolean);
+
+  const normalizedSet = new Set<string>();
+  for (const token of tokens) {
+    const cleaned = token.replace(/^EXAMID:\s*/i, '').trim().toUpperCase();
+    if (cleaned && /\d/.test(cleaned) && !/^REG/i.test(cleaned)) {
+      normalizedSet.add(cleaned);
+    }
+  }
+  return Array.from(normalizedSet);
+}
+
+function pickRandomEmptyDesk(
+  desks: DeskAssignment[],
+  preferredDeskNumber?: number
+): DeskAssignment | undefined {
+  if (preferredDeskNumber !== undefined) {
+    const preferred = desks.find(
+      (d) => d.deskNumber === preferredDeskNumber && d.status === 'EMPTY' && !d.student
+    );
+    if (preferred) return preferred;
+  }
+
+  const emptyDesks = desks.filter((d) => d.status === 'EMPTY' && !d.student);
+  if (emptyDesks.length === 0) return undefined;
+
+  const randomIndex = Math.floor(Math.random() * emptyDesks.length);
+  return emptyDesks[randomIndex];
+}
+
 export function startEmptyExamSession(
   courseUnit: string,
   invigilator: UserAccount,
   hallCapacity: number,
   room: { roomCode: string; building: string } = { roomCode: 'TC 1', building: 'TC Building' },
-  now = new Date().toISOString()
+  now = new Date().toISOString(),
+  unitAttendanceList: string[] = []
 ): ExamSession {
+  const normalizedList = Array.from(
+    new Set(
+      unitAttendanceList
+        .map((r) => r.trim().toUpperCase())
+        .filter(Boolean)
+    )
+  );
+
   return {
     id: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     roomCode: room.roomCode.trim(),
     roomBuilding: room.building.trim(),
     courseUnit: courseUnit.trim(),
+    unitAttendanceList: normalizedList,
     invigilatorEmail: invigilator.email,
     invigilatorName: invigilator.fullName,
     startedAt: now,
@@ -502,6 +601,22 @@ export type CandidateLookupResult =
   | {
       status: 'UNREGISTERED';
       regNumber: string;
+      message: string;
+      alert: LiveAlert;
+      session: ExamSession;
+    }
+  | {
+      status: 'NOT_ENROLLED_IN_UNIT';
+      regNumber: string;
+      student: StudentRecord;
+      message: string;
+      alert: LiveAlert;
+      session: ExamSession;
+    }
+  | {
+      status: 'BARRED';
+      regNumber: string;
+      student: StudentRecord;
       message: string;
       alert: LiveAlert;
       session: ExamSession;
@@ -577,6 +692,79 @@ export function lookupCandidateForCheckIn(
     };
   }
 
+  const isBarred =
+    student.eligible === false ||
+    (typeof student.attendancePercentage === 'number' && student.attendancePercentage < 75);
+
+  if (isBarred) {
+    const pct = student.attendancePercentage ?? 0;
+    const hoursInfo =
+      typeof student.hoursAttended === 'number' && typeof student.totalHours === 'number'
+        ? ` (${student.hoursAttended}/${student.totalHours} hrs)`
+        : '';
+
+    const alert: LiveAlert = {
+      id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      type: 'ATTENDANCE_BARRED',
+      title: 'Attendance Barred Candidate Detected',
+      deskNumber: null,
+      studentName: student.fullName,
+      regNumber: student.regNumber,
+      scannedPayload: rawPayload.trim(),
+      timestamp: now,
+      confidence: 100,
+      xaiReason: `Candidate ${student.fullName} (${student.regNumber}) has ${pct}% lecture attendance${hoursInfo}, below the mandatory 75% university threshold. Exam entry declined.`,
+      status: 'ACTIVE',
+    };
+
+    return {
+      status: 'BARRED',
+      regNumber: student.regNumber,
+      student,
+      message: `Entry declined: ${student.fullName} (${student.regNumber}) is BARRED due to ${pct}% attendance (75% required).`,
+      alert,
+      session: {
+        ...session,
+        alerts: [alert, ...session.alerts],
+      },
+    };
+  }
+
+  const attendanceList = session.unitAttendanceList ?? [];
+  if (attendanceList.length > 0) {
+    const isEnrolledInUnit = attendanceList.some(
+      (enrolledReg) => enrolledReg.trim().toUpperCase() === regNumber
+    );
+
+    if (!isEnrolledInUnit) {
+      const alert: LiveAlert = {
+        id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'NOT_ENROLLED_IN_UNIT',
+        title: 'Candidate Not on Unit Attendance List',
+        deskNumber: null,
+        studentName: student.fullName,
+        regNumber: student.regNumber,
+        scannedPayload: rawPayload.trim(),
+        timestamp: now,
+        confidence: 99,
+        xaiReason: `${student.fullName} (${student.regNumber}) exists in the institution database, but is NOT listed on the attendance roster for ${session.courseUnit}. Entry blocked.`,
+        status: 'ACTIVE',
+      };
+
+      return {
+        status: 'NOT_ENROLLED_IN_UNIT',
+        regNumber: student.regNumber,
+        student,
+        message: `Entry blocked: ${student.fullName} (${student.regNumber}) is not enrolled on the attendance list for ${session.courseUnit}.`,
+        alert,
+        session: {
+          ...session,
+          alerts: [alert, ...session.alerts],
+        },
+      };
+    }
+  }
+
   const existingDesk = session.desks.find(
     (d) => d.student && d.student.regNumber.trim().toUpperCase() === regNumber
   );
@@ -623,15 +811,7 @@ export function lookupCandidateForCheckIn(
     };
   }
 
-  let targetDesk: DeskAssignment | undefined;
-  if (preferredDeskNumber !== undefined) {
-    targetDesk = session.desks.find(
-      (d) => d.deskNumber === preferredDeskNumber && d.status === 'EMPTY' && !d.student
-    );
-  }
-  if (!targetDesk) {
-    targetDesk = session.desks.find((d) => d.status === 'EMPTY' && !d.student);
-  }
+  const targetDesk = pickRandomEmptyDesk(session.desks, preferredDeskNumber);
 
   if (!targetDesk) {
     return {
@@ -649,13 +829,20 @@ export function lookupCandidateForCheckIn(
     hasExamIdPrefix,
     student,
     suggestedDeskNumber: targetDesk.deskNumber,
-    message: `Matched ${student.fullName} (${student.regNumber}). Confirm desk assignment in the check-in modal.`,
+    message: `Verified ${student.fullName} (${student.regNumber}). Randomly assigned ${formatDeskLabel(targetDesk.deskNumber)}.`,
     session,
   };
 }
 
 export interface ScanResult {
-  outcome: 'ASSIGNED' | 'DUPLICATE_IMPERSONATION' | 'UNREGISTERED' | 'HALL_FULL' | 'INVALID_INPUT';
+  outcome:
+    | 'ASSIGNED'
+    | 'DUPLICATE_IMPERSONATION'
+    | 'UNREGISTERED'
+    | 'BARRED'
+    | 'NOT_ENROLLED_IN_UNIT'
+    | 'HALL_FULL'
+    | 'INVALID_INPUT';
   message: string;
   assignedDeskNumber?: number;
   student?: StudentRecord;
@@ -670,113 +857,30 @@ export function processQrScan(
   preferredDeskNumber?: number,
   now = new Date().toISOString()
 ): ScanResult {
-  const regNumber = parseQrPayload(rawPayload);
-  if (!regNumber) {
-    return {
-      outcome: 'INVALID_INPUT',
-      message: 'QR payload is empty or unreadable.',
-      session,
-    };
-  }
-
-  const student = students.find((s) => s.regNumber.trim().toUpperCase() === regNumber);
-
-  if (!student) {
-    const alert: LiveAlert = {
-      id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      type: 'UNREGISTERED_ID',
-      title: 'Unregistered Candidate QR Detected',
-      deskNumber: null,
-      studentName: null,
-      regNumber,
-      scannedPayload: rawPayload.trim(),
-      timestamp: now,
-      confidence: 99,
-      xaiReason: `QR identifier "${regNumber}" does not match any enrolled candidate in the Master University Database. Entry blocked pending manual verification.`,
-      status: 'ACTIVE',
-    };
-
-    return {
-      outcome: 'UNREGISTERED',
-      message: `Entry blocked: "${regNumber}" is not registered in the university candidate database.`,
-      alert,
-      session: {
-        ...session,
-        alerts: [alert, ...session.alerts],
-      },
-    };
-  }
-
-  const existingDesk = session.desks.find(
-    (d) => d.student && d.student.regNumber.trim().toUpperCase() === regNumber
+  const lookup = lookupCandidateForCheckIn(
+    session,
+    students,
+    rawPayload,
+    preferredDeskNumber,
+    now
   );
 
-  if (existingDesk) {
-    const deskLabel = String(existingDesk.deskNumber).padStart(2, '0');
-    const warningMsg = `Warning: Student ${student.fullName} (${student.regNumber}) is already verified at Desk ${deskLabel}—possible impersonation attempt`;
-    const alert: LiveAlert = {
-      id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      type: 'PROXY_IMPERSONATION',
-      title: 'Duplicate Scan · Proxy Impersonation Alert',
-      deskNumber: existingDesk.deskNumber,
-      studentName: student.fullName,
-      regNumber: student.regNumber,
-      scannedPayload: rawPayload.trim(),
-      timestamp: now,
-      confidence: 98,
-      xaiReason: `Duplicate QR check-in attempted for ${student.fullName} (${student.regNumber}) while an active verified session already occupies Desk ${deskLabel} since ${new Date(existingDesk.checkedInAt || now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`,
-      status: 'ACTIVE',
-    };
-
-    const updatedDesks = session.desks.map((d) =>
-      d.deskNumber === existingDesk.deskNumber
-        ? {
-            ...d,
-            status: 'ALERT' as const,
-            activeAlertIds: [alert.id, ...d.activeAlertIds],
-          }
-        : d
-    );
-
+  if (lookup.status !== 'MATCHED') {
     return {
-      outcome: 'DUPLICATE_IMPERSONATION',
-      message: warningMsg,
-      student,
-      assignedDeskNumber: existingDesk.deskNumber,
-      alert,
-      session: {
-        ...session,
-        desks: updatedDesks,
-        alerts: [alert, ...session.alerts],
-      },
+      outcome: lookup.status,
+      message: lookup.message,
+      student: 'student' in lookup ? lookup.student : undefined,
+      alert: 'alert' in lookup ? lookup.alert : undefined,
+      session: lookup.session,
     };
   }
 
-  let targetDesk: DeskAssignment | undefined;
-  if (preferredDeskNumber !== undefined) {
-    targetDesk = session.desks.find(
-      (d) => d.deskNumber === preferredDeskNumber && d.status === 'EMPTY' && !d.student
-    );
-  }
-  if (!targetDesk) {
-    targetDesk = session.desks.find((d) => d.status === 'EMPTY' && !d.student);
-  }
-
-  if (!targetDesk) {
-    return {
-      outcome: 'HALL_FULL',
-      message: 'Examination hall is at full capacity. No empty desks remain.',
-      student,
-      session,
-    };
-  }
-
-  const updatedDesks = session.desks.map((d) =>
-    d.deskNumber === targetDesk.deskNumber
+  const updatedDesks = lookup.session.desks.map((d) =>
+    d.deskNumber === lookup.suggestedDeskNumber
       ? {
           ...d,
           status: 'VERIFIED' as const,
-          student,
+          student: lookup.student,
           checkedInAt: now,
         }
       : d
@@ -784,11 +888,11 @@ export function processQrScan(
 
   return {
     outcome: 'ASSIGNED',
-    message: `${student.fullName} (${student.regNumber}) verified and assigned to ${formatDeskLabel(targetDesk.deskNumber)}.`,
-    assignedDeskNumber: targetDesk.deskNumber,
-    student,
+    message: lookup.message,
+    assignedDeskNumber: lookup.suggestedDeskNumber,
+    student: lookup.student,
     session: {
-      ...session,
+      ...lookup.session,
       desks: updatedDesks,
     },
   };

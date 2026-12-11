@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Cpu,
+  Download,
   Eye,
   FileCheck,
   Grid2x2,
@@ -17,6 +18,7 @@ import {
   Radio,
   ShieldAlert,
   ShieldCheck,
+  Upload,
   Users,
   XCircle,
 } from 'lucide-react';
@@ -32,6 +34,7 @@ import {
   calculateAttendanceSummary,
   formatDeskLabel,
   lookupCandidateForCheckIn,
+  parseAttendanceList,
   PRESET_COURSE_UNITS,
   processQrScan,
   resolveLiveAlert,
@@ -39,6 +42,7 @@ import {
   triggerSensorTelemetryAlert,
   type TelemetryTriggerType,
 } from '../utils/eimsEngine';
+import { downloadAttendancePdf } from '../utils/pdfExport';
 import { AppShell, type NavItem } from './AppShell';
 import { CctvMonitorView } from './CctvMonitorView';
 import { CheckInModal } from './CheckInModal';
@@ -53,8 +57,10 @@ interface InvigilatorConsoleProps {
   rooms: ExamRoom[];
   hallSettings: HallSettings;
   activeSession: ExamSession | null;
+  completedSessions: ExamSession[];
   incidents: DisciplinaryIncident[];
   onUpdateSession: (session: ExamSession | null) => void;
+  onSaveCompletedSession: (session: ExamSession) => void;
   onAddIncident: (incident: DisciplinaryIncident) => void;
   onSignOut: () => void;
 }
@@ -65,8 +71,10 @@ export function InvigilatorConsole({
   rooms,
   hallSettings,
   activeSession,
+  completedSessions,
   incidents,
   onUpdateSession,
+  onSaveCompletedSession,
   onAddIncident,
   onSignOut,
 }: InvigilatorConsoleProps) {
@@ -83,6 +91,9 @@ export function InvigilatorConsole({
   const [selectedPresetUnit, setSelectedPresetUnit] = useState(PRESET_COURSE_UNITS[0]);
   const [customUnit, setCustomUnit] = useState('');
   const [unitError, setUnitError] = useState<string | null>(null);
+  const [attendanceListText, setAttendanceListText] = useState('');
+  const parsedAttendanceRegs = useMemo(() => parseAttendanceList(attendanceListText), [attendanceListText]);
+  const handleAttendanceFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; const txt = await f.text(); setAttendanceListText(p => p.trim() ? `${p.trim()}\n${txt}` : txt); e.target.value = ''; };
 
   // Edge AI Telemetry Simulator state
   const [telemetryDesk, setTelemetryDesk] = useState<number>(1);
@@ -199,7 +210,9 @@ export function InvigilatorConsole({
       chosenUnit,
       currentUser,
       hallSettings.capacity,
-      { roomCode: selectedRoom.roomCode, building: selectedRoom.building }
+      { roomCode: selectedRoom.roomCode, building: selectedRoom.building },
+      new Date().toISOString(),
+      parsedAttendanceRegs
     );
     onUpdateSession(newSession);
     setActiveTab('hall');
@@ -223,40 +236,38 @@ export function InvigilatorConsole({
       };
     }
 
-    const lookup = lookupCandidateForCheckIn(
+    const res = processQrScan(
       activeSession,
       students,
       payload,
       preferredDeskNumber
     );
 
-    if (lookup.regNumber) {
-      setRegInputValue(lookup.regNumber);
+    if (res.student?.regNumber) {
+      setRegInputValue(res.student.regNumber);
     }
 
-    if (lookup.status === 'MATCHED') {
-      setPendingCheckIn({
-        student: lookup.student,
-        regNumber: lookup.regNumber,
-        suggestedDeskNumber: lookup.suggestedDeskNumber,
-      });
-      setScanFeedback({ ok: true, message: lookup.message });
+    if (res.session !== activeSession) {
+      onUpdateSession(res.session);
+    }
+
+    if (res.outcome === 'ASSIGNED' && res.assignedDeskNumber) {
+      setTelemetryDesk(res.assignedDeskNumber);
+      setHasExplicitDeskTarget(true);
+      setPendingCheckIn(null);
+      setScanFeedback({ ok: true, message: res.message });
       return {
         ok: true,
-        outcome: lookup.status,
-        message: lookup.message,
+        outcome: res.outcome,
+        message: res.message,
       };
     }
 
-    if (lookup.session !== activeSession) {
-      onUpdateSession(lookup.session);
-    }
-    setScanFeedback({ ok: false, message: lookup.message });
-
+    setScanFeedback({ ok: false, message: res.message });
     return {
       ok: false,
-      outcome: lookup.status,
-      message: lookup.message,
+      outcome: res.outcome,
+      message: res.message,
     };
   };
 
@@ -314,6 +325,9 @@ export function InvigilatorConsole({
   };
 
   const handleEndSession = () => {
+    if (activeSession) {
+      onSaveCompletedSession(activeSession);
+    }
     onUpdateSession(null);
     setIsCctvView(false);
     setTelemetryMsg(null);
@@ -448,6 +462,30 @@ export function InvigilatorConsole({
                 </div>
               )}
 
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label htmlFor="unit-attendance-list" className="block text-xs font-semibold text-slate-300">
+                    Unit Attendance List (Enrolled Reg. Numbers)
+                  </label>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:border-emerald-500/40 hover:bg-slate-800">
+                    <Upload className="h-3 w-3" />
+                    <span>Upload CSV / TXT</span>
+                    <input type="file" accept=".csv,.txt" onChange={handleAttendanceFileUpload} className="hidden" />
+                  </label>
+                </div>
+                <textarea
+                  id="unit-attendance-list"
+                  rows={3}
+                  value={attendanceListText}
+                  onChange={(e) => setAttendanceListText(e.target.value)}
+                  placeholder="Paste enrolled registration numbers (one per line or CSV)..."
+                  className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  {parsedAttendanceRegs.length > 0 ? `${parsedAttendanceRegs.length} enrolled student(s) loaded for ${selectedPresetUnit}.` : 'Leave blank to allow all institution students, or upload unit roster.'}
+                </p>
+              </div>
+
               <button
                 type="submit"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
@@ -507,6 +545,55 @@ export function InvigilatorConsole({
                 </li>
               </ul>
             </div>
+
+            {completedSessions.length > 0 && (
+              <div className="mt-5 rounded-xl border border-slate-800 bg-slate-950/80 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-white">
+                      Completed Session Attendance Registers ({completedSessions.length})
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      Download a PDF attendance list of candidates who sat previous sessions.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {completedSessions.slice(0, 5).map((sess) => {
+                    const sessSummary = calculateAttendanceSummary(sess.desks);
+                    return (
+                      <div
+                        key={sess.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/90 px-3.5 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-white">
+                            {sess.courseUnit}
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-400 tabular-nums">
+                            {sess.roomCode ?? 'TC 1'} · {sessSummary.assignedDesks}/
+                            {sessSummary.totalDesks} attended ·{' '}
+                            {new Date(sess.startedAt).toLocaleString([], {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => downloadAttendancePdf(sess)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-900/60 whitespace-nowrap"
+                        >
+                          <Download className="h-3.5 w-3.5 shrink-0" />
+                          <span>Download PDF</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </section>
         </div>
 
@@ -622,6 +709,16 @@ export function InvigilatorConsole({
           >
             <Cctv className="h-3.5 w-3.5 shrink-0" />
             <span>Camera View</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="download-attendance-pdf-btn"
+            onClick={() => downloadAttendancePdf(activeSession)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs font-semibold text-slate-100 transition-colors hover:border-emerald-500/50 hover:text-emerald-300 whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0" />
+            <span>Download Attendance PDF</span>
           </button>
 
           <button
@@ -979,7 +1076,7 @@ export function InvigilatorConsole({
 
               <div
                 data-testid="desk-grid"
-                className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4"
               >
                 {filteredDesks.map((desk) => {
                   const isEmpty = desk.status === 'EMPTY';
@@ -995,7 +1092,7 @@ export function InvigilatorConsole({
                         setHasExplicitDeskTarget(true);
                       }}
                       data-desk-status={desk.status}
-                      className={`flex min-h-[132px] flex-col justify-between rounded-xl border p-4 text-left transition-colors ${
+                      className={`flex min-h-[116px] flex-col justify-between rounded-xl border p-3.5 text-left transition-colors ${
                         isAlert
                           ? 'border-rose-500 bg-rose-950/45 hover:bg-rose-950/60'
                           : isVerified
@@ -1068,13 +1165,25 @@ export function InvigilatorConsole({
 
           {activeTab === 'roster' && (
             <section className="rounded-2xl border border-slate-800 bg-slate-900">
-              <div className="border-b border-slate-800 px-5 py-4">
-                <h2 className="text-base font-bold text-white">
-                  Live Checked-In Candidate Roster ({filteredRoster.length})
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Contains only candidates verified by QR badge during this session.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 px-5 py-4">
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Live Checked-In Candidate Roster ({filteredRoster.length})
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Contains only candidates verified by QR badge during this session.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="roster-download-pdf-btn"
+                  onClick={() => downloadAttendancePdf(activeSession)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 whitespace-nowrap shrink-0"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>Download Attendance PDF</span>
+                </button>
               </div>
 
               {filteredRoster.length === 0 ? (
