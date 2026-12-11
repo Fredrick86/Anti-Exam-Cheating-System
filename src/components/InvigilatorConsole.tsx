@@ -128,6 +128,25 @@ export function InvigilatorConsole({
   const [confiscatedItem, setConfiscatedItem] = useState('None recorded');
   const [evidenceNotes, setEvidenceNotes] = useState('');
   const [copiedStudentLink, setCopiedStudentLink] = useState<string | null>(null);
+  const [copiedOnlineLink, setCopiedOnlineLink] = useState<string | null>(null);
+
+  const handleCopyOnlineExamLink = async () => {
+    const baseUrl = await getShareableStudentUrl();
+    const onlineUrl = baseUrl.replace('/student?mode=student', '/online-exam?mode=online-exam');
+    const ta = document.createElement('textarea');
+    ta.value = onlineUrl;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } catch {}
+    document.body.removeChild(ta);
+    setCopiedOnlineLink(onlineUrl);
+    setTimeout(() => setCopiedOnlineLink(null), 5000);
+  };
 
   const handleCopyStudentLink = async () => {
     const shareUrl = await getShareableStudentUrl();
@@ -454,7 +473,15 @@ export function InvigilatorConsole({
             >
               <QrCode className="h-4 w-4 shrink-0" />
               <span>{copiedStudentLink ? `Copied: ${copiedStudentLink}` : 'Copy Student Self-Scan Link'}</span>
-            </button>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyOnlineExamLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/25 whitespace-nowrap"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+            <span>{copiedOnlineLink ? `Copied: ${copiedOnlineLink}` : 'Copy Online Exam Link'}</span>
+          </button>
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
@@ -840,6 +867,14 @@ export function InvigilatorConsole({
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
             <span>{copiedStudentLink ? `Copied: ${copiedStudentLink}` : 'Copy Student Self-Scan Link'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyOnlineExamLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/25 whitespace-nowrap"
+          >
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+            <span>{copiedOnlineLink ? `Copied: ${copiedOnlineLink}` : 'Copy Online Exam Link'}</span>
           </button>
 
           <button

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AdminConsole } from './components/AdminConsole';
 import { AuthScreen } from './components/AuthScreen';
 import { InvigilatorConsole } from './components/InvigilatorConsole';
+import { OnlineExamPortal } from './components/OnlineExamPortal';
 import { StudentSelfCheckIn } from './components/StudentSelfCheckIn';
 import type {
   DisciplinaryIncident,
@@ -215,6 +216,21 @@ export default function App() {
     setIncidents(next);
     saveIncidents(next);
   };
+
+  const isOnlineExamMode =
+    typeof window !== 'undefined' &&
+    (window.location.pathname.toLowerCase().startsWith('/online-exam') ||
+      new URLSearchParams(window.location.search).get('mode') === 'online-exam');
+
+  if (isOnlineExamMode) {
+    return (
+      <OnlineExamPortal
+        activeSession={activeSession}
+        students={students}
+        onSessionUpdate={handleStudentSelfCheckInUpdate}
+      />
+    );
+  }
 
   if (isStudentKiosk) {
     return (

@@ -1219,3 +1219,55 @@ export function calculateAttendanceSummary(desks: DeskAssignment[]): AttendanceS
     emptyPercent,
   };
 }
+
+export function recordOnlineExamViolation(
+  session: ExamSession,
+  student: StudentRecord,
+  violationType: 'TAB_SWITCH_VIOLATION' | 'ONLINE_COPY_ATTEMPT',
+  detail: string,
+  strikeCount: number,
+  now = new Date().toISOString()
+): { session: ExamSession; alert: LiveAlert } {
+  const assignedDesk = session.desks.find(
+    (d) => d.student?.regNumber.trim().toUpperCase() === student.regNumber.trim().toUpperCase()
+  );
+  const deskNumber = assignedDesk?.deskNumber ?? null;
+
+  const alert: LiveAlert = {
+    id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    type: violationType,
+    title:
+      violationType === 'TAB_SWITCH_VIOLATION'
+        ? `Mobile App / Tab Switch Detected (Strike ${strikeCount}/3)`
+        : `Question Copy / Screenshot Attempt (Strike ${strikeCount}/3)`,
+    deskNumber,
+    studentName: student.fullName,
+    regNumber: student.regNumber,
+    timestamp: now,
+    confidence: 99,
+    xaiReason: `Online Exam Proctor flagged ${student.fullName} (${student.regNumber}): ${detail}`,
+    status: 'ACTIVE',
+  };
+
+  const updatedDesks =
+    deskNumber !== null
+      ? session.desks.map((d) =>
+          d.deskNumber === deskNumber
+            ? {
+                ...d,
+                status: 'ALERT' as const,
+                activeAlertIds: [alert.id, ...d.activeAlertIds],
+              }
+            : d
+        )
+      : session.desks;
+
+  return {
+    alert,
+    session: {
+      ...session,
+      desks: updatedDesks,
+      alerts: [alert, ...session.alerts],
+    },
+  };
+}
