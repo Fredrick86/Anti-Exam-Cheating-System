@@ -1,5 +1,6 @@
 import express from 'express';
 import dotenv from 'dotenv';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
@@ -43,6 +44,85 @@ async function startServer() {
     next();
   });
   app.use(express.json({ limit: '12mb' }));
+
+
+  function getLocalLanIp(): string {
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      if (/docker|br-|veth|virbr|lo/i.test(name)) continue;
+      for (const net of nets[name] ?? []) {
+        if (net.family === 'IPv4' && !net.internal) {
+          return net.address;
+        }
+      }
+    }
+    return 'localhost';
+  }
+
+  let sharedSyncState: {
+    activeSession: unknown;
+    students: unknown;
+    updatedAt: number;
+  } = {
+    activeSession: null,
+    students: null,
+    updatedAt: 0,
+  };
+
+  const sseClients = new Set<express.Response>();
+
+  const broadcastSync = () => {
+    const frame = `data: ${JSON.stringify(sharedSyncState)}\n\n`;
+    for (const client of sseClients) {
+      try {
+        client.write(frame);
+      } catch {
+        sseClients.delete(client);
+      }
+    }
+  };
+
+  app.get('/api/sync/network', (_req, res) => {
+    const ip = getLocalLanIp();
+    res.json({
+      ip,
+      port: PORT,
+      studentUrl: `http://${ip}:${PORT}/student?mode=student`,
+    });
+  });
+
+  app.get('/api/sync/state', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(sharedSyncState);
+  });
+
+  app.post('/api/sync/state', (req, res) => {
+    const body = (req.body ?? {}) as {
+      activeSession?: unknown;
+      students?: unknown;
+    };
+    sharedSyncState = {
+      activeSession:
+        body.activeSession !== undefined ? body.activeSession : sharedSyncState.activeSession,
+      students: body.students !== undefined ? body.students : sharedSyncState.students,
+      updatedAt: Date.now(),
+    };
+    broadcastSync();
+    res.json({ ok: true, updatedAt: sharedSyncState.updatedAt });
+  });
+
+  app.get('/api/sync/stream', (req, res) => {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
+    res.write(`data: ${JSON.stringify(sharedSyncState)}\n\n`);
+    sseClients.add(res);
+    req.on('close', () => {
+      sseClients.delete(res);
+    });
+  });
 
   app.post('/api/scan-id', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');

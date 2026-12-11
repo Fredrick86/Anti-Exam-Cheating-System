@@ -12,6 +12,7 @@ import type {
   UserAccount,
 } from './types/eims';
 import { resolveEffectiveRole } from './utils/eimsEngine';
+import { fetchSyncState, pushSyncState, subscribeToWifiSync } from './utils/wifiSync';
 import {
   loadActiveSession,
   loadCompletedSessions,
@@ -44,19 +45,89 @@ export default function App() {
   const [incidents, setIncidents] = useState<DisciplinaryIncident[]>(() => loadIncidents());
   const [isStudentKiosk, setIsStudentKiosk] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
+    const path = window.location.pathname.toLowerCase();
     const params = new URLSearchParams(window.location.search);
-    return params.get('mode') === 'student' || window.location.hash === '#student';
+    return (
+      path.startsWith('/student') ||
+      params.get('mode') === 'student' ||
+      window.location.hash === '#student'
+    );
   });
 
+  // Track last server timestamp so staff tab never overwrites a newer phone scan
+  const lastSyncedAtRef = { current: 0 };
+
   useEffect(() => {
+    const applyServerSnapshot = (snap: {
+      activeSession: ExamSession | null;
+      students: StudentRecord[] | null;
+      updatedAt: number;
+    } | null) => {
+      if (!snap || snap.updatedAt <= 0) return;
+
+      if (snap.activeSession) {
+        setActiveSession((prev) => {
+          if (!prev) {
+            saveActiveSession(snap.activeSession);
+            return snap.activeSession;
+          }
+          // Prefer whichever session version has more checked-in desks or alerts
+          const prevOccupied = prev.desks.filter((d) => d.student !== null).length;
+          const nextOccupied = snap.activeSession!.desks.filter((d) => d.student !== null).length;
+          const prevAlerts = prev.alerts.length;
+          const nextAlerts = snap.activeSession!.alerts.length;
+
+          if (
+            snap.activeSession!.id !== prev.id ||
+            nextOccupied > prevOccupied ||
+            nextAlerts > prevAlerts
+          ) {
+            saveActiveSession(snap.activeSession);
+            return snap.activeSession;
+          }
+          return prev;
+        });
+      }
+
+      if (Array.isArray(snap.students) && snap.students.length > 0) {
+        setStudents(snap.students);
+        saveStudents(snap.students);
+      }
+    };
+
+    // Initial pull from server so neither phone nor laptop overwrites newer state
+    void fetchSyncState().then((snap) => {
+      if (snap && snap.activeSession) {
+        applyServerSnapshot(snap);
+      } else if (!isStudentKiosk && activeSession) {
+        void pushSyncState({ activeSession, students });
+      }
+    });
+
     const handleStorageSync = () => {
       setActiveSession(loadActiveSession());
       setStudents(loadStudents());
       setIncidents(loadIncidents());
     };
     window.addEventListener('storage', handleStorageSync);
-    return () => window.removeEventListener('storage', handleStorageSync);
-  }, []);
+
+    const unsubscribeWifi = subscribeToWifiSync((snap) => {
+      applyServerSnapshot(snap);
+    });
+
+    // Fast 1.5s poll on both Invigilator and Student devices so live scans & alerts always appear
+    const pollTimer = window.setInterval(() => {
+      void fetchSyncState().then((snap) => {
+        applyServerSnapshot(snap);
+      });
+    }, 1500);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageSync);
+      unsubscribeWifi();
+      window.clearInterval(pollTimer);
+    };
+  }, [isStudentKiosk]);
 
   const currentUser = (() => {
     if (!currentUserId) return null;
@@ -93,6 +164,7 @@ export default function App() {
     if (currentUser?.role !== 'ADMIN') return;
     setStudents(nextStudents);
     saveStudents(nextStudents);
+    void pushSyncState({ students: nextStudents });
   };
 
   const handleUpdateRooms = (nextRooms: ExamRoom[]) => {
@@ -111,11 +183,13 @@ export default function App() {
     if (currentUser?.role !== 'INVIGILATOR') return;
     setActiveSession(nextSession);
     saveActiveSession(nextSession);
+    void pushSyncState({ activeSession: nextSession, students });
   };
 
   const handleStudentSelfCheckInUpdate = (nextSession: ExamSession) => {
     setActiveSession(nextSession);
     saveActiveSession(nextSession);
+    void pushSyncState({ activeSession: nextSession });
   };
 
   const exitStudentMode = () => {

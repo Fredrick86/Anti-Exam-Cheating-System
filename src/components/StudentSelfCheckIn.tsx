@@ -48,8 +48,8 @@ export function StudentSelfCheckIn({
   const [isBadgesOpen, setIsBadgesOpen] = useState(false);
 
   const handleStudentScan = (payload: string, preferredDeskNumber?: number) => {
-    const latestSession = loadActiveSession() ?? activeSession;
-    const latestStudents = loadStudents();
+    const latestSession = activeSession ?? loadActiveSession();
+    const latestStudents = students.length > 0 ? students : loadStudents();
     if (!latestSession) {
       const msg =
         'No examination session is currently active in this hall. Please wait for the invigilator to open the session.';

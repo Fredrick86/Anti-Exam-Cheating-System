@@ -44,6 +44,7 @@ import {
   type TelemetryTriggerType,
 } from '../utils/eimsEngine';
 import { downloadAttendancePdf } from '../utils/pdfExport';
+import { getShareableStudentUrl } from '../utils/wifiSync';
 import { AppShell, type NavItem } from './AppShell';
 import { CctvMonitorView } from './CctvMonitorView';
 import { CheckInModal } from './CheckInModal';
@@ -122,18 +123,39 @@ export function InvigilatorConsole({
   const [hasExplicitDeskTarget, setHasExplicitDeskTarget] = useState(false);
   const [telemetryMsg, setTelemetryMsg] = useState<string | null>(null);
   const [showResolvedAlerts, setShowResolvedAlerts] = useState(false);
-  const [copiedStudentLink, setCopiedStudentLink] = useState(false);
+  const [copiedStudentLink, setCopiedStudentLink] = useState<string | null>(null);
 
   const handleCopyStudentLink = async () => {
-    const url = new URL(window.location.href);
-    url.search = '?mode=student';
+    const shareUrl = await getShareableStudentUrl();
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(url.toString());
-      setCopiedStudentLink(true);
-      setTimeout(() => setCopiedStudentLink(false), 2500);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(shareUrl);
+        copied = true;
+      }
     } catch {
-      window.open(url.toString(), '_blank', 'noopener,noreferrer');
+      copied = false;
     }
+    if (!copied) {
+      const ta = document.createElement('textarea');
+      ta.value = shareUrl;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(ta);
+    }
+    setCopiedStudentLink(shareUrl);
+    if (!copied) {
+      window.prompt('Copy and share this Student Self-Scan Wi-Fi link:', shareUrl);
+    }
+    setTimeout(() => setCopiedStudentLink(null), 5000);
   };
 
   // Scan-to-Assign & Check-In Modal state
@@ -413,7 +435,7 @@ export function InvigilatorConsole({
               className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/25 whitespace-nowrap"
             >
               <QrCode className="h-4 w-4 shrink-0" />
-              <span>{copiedStudentLink ? 'Student Link Copied!' : 'Copy Student Self-Scan Link'}</span>
+              <span>{copiedStudentLink ? `Copied: ${copiedStudentLink}` : 'Copy Student Self-Scan Link'}</span>
             </button>
             <button
               type="button"
@@ -799,7 +821,7 @@ export function InvigilatorConsole({
             className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/25 whitespace-nowrap"
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" />
-            <span>{copiedStudentLink ? 'Student Link Copied!' : 'Copy Student Self-Scan Link'}</span>
+            <span>{copiedStudentLink ? `Copied: ${copiedStudentLink}` : 'Copy Student Self-Scan Link'}</span>
           </button>
 
           <button
