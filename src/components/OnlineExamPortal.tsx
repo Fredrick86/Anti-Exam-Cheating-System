@@ -7,7 +7,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import type { ExamSession, StudentRecord } from '../types/eims';
+import type { ExamQuestion, ExamSession, StudentRecord } from '../types/eims';
 import {
   MIN_ATTENDANCE_PERCENTAGE,
   parseQrPayload,
@@ -18,13 +18,6 @@ interface OnlineExamPortalProps {
   activeSession: ExamSession | null;
   students: StudentRecord[];
   onSessionUpdate: (nextSession: ExamSession) => void;
-}
-
-interface ExamQuestion {
-  id: string;
-  prompt: string;
-  options: string[];
-  correctIndex: number;
 }
 
 const SAMPLE_CS_QUESTIONS: ExamQuestion[] = [
@@ -97,13 +90,19 @@ export function OnlineExamPortal({
   const [isLockedOut, setIsLockedOut] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [secondsLeft, setSecondsLeft] = useState(15 * 60);
+  const configuredDurationSec = ((activeSession?.onlineDurationMinutes ?? 15) * 60);
+  const [secondsLeft, setSecondsLeft] = useState(configuredDurationSec);
   const lastStrikeAtRef = useRef(0);
 
+  const activeQuestionBank =
+    activeSession?.onlineQuestions && activeSession.onlineQuestions.length > 0
+      ? activeSession.onlineQuestions
+      : SAMPLE_CS_QUESTIONS;
+
   const randomizedQuestions = useMemo(() => {
-    if (!candidate) return SAMPLE_CS_QUESTIONS;
-    return seededShuffle(SAMPLE_CS_QUESTIONS, candidate.regNumber);
-  }, [candidate]);
+    if (!candidate) return activeQuestionBank;
+    return seededShuffle(activeQuestionBank, candidate.regNumber);
+  }, [candidate, activeQuestionBank]);
 
   const registerViolation = (
     type: 'TAB_SWITCH_VIOLATION' | 'ONLINE_COPY_ATTEMPT',
@@ -228,6 +227,7 @@ export function OnlineExamPortal({
       return;
     }
 
+    setSecondsLeft((activeSession?.onlineDurationMinutes ?? 15) * 60);
     setCandidate(found);
     if (document.documentElement.requestFullscreen) {
       document.documentElement.requestFullscreen().catch(() => {});

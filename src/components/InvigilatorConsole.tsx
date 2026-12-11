@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type {
   DisciplinaryIncident,
+  ExamQuestion,
   ExamRoom,
   ExamSession,
   HallSettings,
@@ -52,7 +53,7 @@ import { CheckInModal } from './CheckInModal';
 import { QrBadgesModal } from './QrBadgesModal';
 import { QrScannerPanel } from './QrScannerPanel';
 
-type InvigTab = 'hall' | 'roster' | 'incidents';
+type InvigTab = 'hall' | 'roster' | 'incidents' | 'questions';
 
 interface InvigilatorConsoleProps {
   currentUser: UserAccount;
@@ -129,6 +130,57 @@ export function InvigilatorConsole({
   const [evidenceNotes, setEvidenceNotes] = useState('');
   const [copiedStudentLink, setCopiedStudentLink] = useState<string | null>(null);
   const [copiedOnlineLink, setCopiedOnlineLink] = useState<string | null>(null);
+  const [questionPrompt, setQuestionPrompt] = useState('');
+  const [optA, setOptA] = useState('');
+  const [optB, setOptB] = useState('');
+  const [optC, setOptC] = useState('');
+  const [optD, setOptD] = useState('');
+  const [correctIdx, setCorrectIdx] = useState(0);
+
+  const handleAddExamQuestion = (e: FormEvent) => {
+    e.preventDefault();
+    if (!activeSession) return;
+    const cleanPrompt = questionPrompt.trim();
+    const options = [optA.trim(), optB.trim(), optC.trim(), optD.trim()];
+    if (!cleanPrompt || options.some((o) => !o)) return;
+
+    const nextQ: ExamQuestion = {
+      id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      prompt: cleanPrompt,
+      options,
+      correctIndex: correctIdx,
+    };
+
+    const existing = activeSession.onlineQuestions ?? [];
+    onUpdateSession({
+      ...activeSession,
+      onlineQuestions: [...existing, nextQ],
+    });
+    setQuestionPrompt('');
+    setOptA('');
+    setOptB('');
+    setOptC('');
+    setOptD('');
+    setCorrectIdx(0);
+  };
+
+  const handleRemoveExamQuestion = (qId: string) => {
+    if (!activeSession) return;
+    const nextList = (activeSession.onlineQuestions ?? []).filter((q) => q.id !== qId);
+    onUpdateSession({
+      ...activeSession,
+      onlineQuestions: nextList,
+    });
+  };
+
+  const handleUpdateExamDuration = (mins: number) => {
+    if (!activeSession) return;
+    const clamped = Math.max(1, Math.min(240, mins || 15));
+    onUpdateSession({
+      ...activeSession,
+      onlineDurationMinutes: clamped,
+    });
+  };
 
   const handleCopyOnlineExamLink = async () => {
     const baseUrl = await getShareableStudentUrl();
@@ -264,6 +316,12 @@ export function InvigilatorConsole({
       label: 'Confirmed Incidents',
       icon: ClipboardCheck,
       badgeCount: incidents.length,
+    },
+    {
+      id: 'questions',
+      label: 'Online Exam Paper',
+      icon: BookOpen,
+      badgeCount: activeSession?.onlineQuestions?.length ?? 5,
     },
   ];
 
@@ -857,6 +915,19 @@ export function InvigilatorConsole({
               }`}
             >
               Incidents ({incidents.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'questions'}
+              onClick={() => setActiveTab('questions')}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeTab === 'questions'
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Exam Paper ({activeSession.onlineQuestions?.length ?? '5 Default'})
             </button>
           </div>
 
@@ -1546,6 +1617,129 @@ export function InvigilatorConsole({
                   ))}
                 </div>
               )}
+            </section>
+          )}
+
+          {activeTab === 'questions' && (
+            <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Lecturer Online Exam Question Builder
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Questions added here sync immediately over Wi-Fi to every student opening /online-exam.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <label className="text-xs font-semibold text-slate-300">Duration (mins):</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={240}
+                    value={activeSession.onlineDurationMinutes ?? 15}
+                    onChange={(e) => handleUpdateExamDuration(Number(e.target.value))}
+                    className="w-20 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 font-mono text-xs text-white focus:border-emerald-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <form onSubmit={handleAddExamQuestion} className="space-y-4 rounded-xl border border-slate-800 bg-slate-950/70 p-4">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-300">
+                    Question Prompt
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={questionPrompt}
+                    onChange={(e) => setQuestionPrompt(e.target.value)}
+                    placeholder="Type the exam question..."
+                    className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                    required
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[
+                    { label: 'Option A', val: optA, set: setOptA, idx: 0 },
+                    { label: 'Option B', val: optB, set: setOptB, idx: 1 },
+                    { label: 'Option C', val: optC, set: setOptC, idx: 2 },
+                    { label: 'Option D', val: optD, set: setOptD, idx: 3 },
+                  ].map((item) => (
+                    <div key={item.label} className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-semibold text-slate-400">{item.label}</label>
+                        <label className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-emerald-400">
+                          <input
+                            type="radio"
+                            name="correctOption"
+                            checked={correctIdx === item.idx}
+                            onChange={() => setCorrectIdx(item.idx)}
+                            className="accent-emerald-500"
+                          />
+                          <span>Correct Answer</span>
+                        </label>
+                      </div>
+                      <input
+                        type="text"
+                        value={item.val}
+                        onChange={(e) => item.set(e.target.value)}
+                        placeholder={`Enter ${item.label}`}
+                        className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
+                        required
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                >
+                  <span>+ Add Question to Live Online Exam</span>
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Active Online Paper ({activeSession.onlineQuestions?.length ?? 0} Custom Question(s)
+                  {(!activeSession.onlineQuestions || activeSession.onlineQuestions.length === 0) &&
+                    ' — Using 5 Built-in CS Questions'}
+                  )
+                </h3>
+
+                {(activeSession.onlineQuestions ?? []).map((q, i) => (
+                  <div key={q.id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm font-semibold text-white">
+                        {i + 1}. {q.prompt}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveExamQuestion(q.id)}
+                        className="shrink-0 text-xs font-semibold text-rose-400 hover:text-rose-300"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <ul className="mt-2 grid gap-1.5 sm:grid-cols-2 text-xs">
+                      {q.options.map((opt, idx) => (
+                        <li
+                          key={idx}
+                          className={
+                            idx === q.correctIndex
+                              ? 'font-semibold text-emerald-400'
+                              : 'text-slate-400'
+                          }
+                        >
+                          {String.fromCharCode(65 + idx)}. {opt}
+                          {idx === q.correctIndex ? ' ✓' : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
             </section>
           )}
         </div>

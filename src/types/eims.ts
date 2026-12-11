@@ -74,6 +74,13 @@ export interface LiveAlert {
   status: AlertStatus;
 }
 
+export interface ExamQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correctIndex: number;
+}
+
 export interface ExamSession {
   id: string;
   roomCode?: string;
@@ -81,6 +88,8 @@ export interface ExamSession {
   courseUnit: string;
   unitAttendanceList?: string[];
   unitRosters?: UnitRosterEntry[];
+  onlineQuestions?: ExamQuestion[];
+  onlineDurationMinutes?: number;
   columnsPerRow?: number;
   invigilatorEmail: string;
   invigilatorName: string;
