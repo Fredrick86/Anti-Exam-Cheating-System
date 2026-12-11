@@ -122,6 +122,19 @@ export function InvigilatorConsole({
   const [hasExplicitDeskTarget, setHasExplicitDeskTarget] = useState(false);
   const [telemetryMsg, setTelemetryMsg] = useState<string | null>(null);
   const [showResolvedAlerts, setShowResolvedAlerts] = useState(false);
+  const [copiedStudentLink, setCopiedStudentLink] = useState(false);
+
+  const handleCopyStudentLink = async () => {
+    const url = new URL(window.location.href);
+    url.search = '?mode=student';
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setCopiedStudentLink(true);
+      setTimeout(() => setCopiedStudentLink(false), 2500);
+    } catch {
+      window.open(url.toString(), '_blank', 'noopener,noreferrer');
+    }
+  };
 
   // Scan-to-Assign & Check-In Modal state
   const [regInputValue, setRegInputValue] = useState('');
@@ -393,14 +406,24 @@ export function InvigilatorConsole({
         pageSubtitle="Select the assigned course unit to open a 100% empty examination hall ready for live QR desk verification."
         onSignOut={onSignOut}
         headerActions={
-          <button
-            type="button"
-            onClick={() => setShowQrModal(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:border-emerald-500/40 hover:bg-slate-800 whitespace-nowrap"
-          >
-            <QrCode className="h-4 w-4 shrink-0" />
-            <span>View QR Badges ({students.length})</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyStudentLink}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-2 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/25 whitespace-nowrap"
+            >
+              <QrCode className="h-4 w-4 shrink-0" />
+              <span>{copiedStudentLink ? 'Student Link Copied!' : 'Copy Student Self-Scan Link'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowQrModal(true)}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-emerald-300 transition-colors hover:border-emerald-500/40 hover:bg-slate-800 whitespace-nowrap"
+            >
+              <QrCode className="h-4 w-4 shrink-0" />
+              <span>View QR Badges ({students.length})</span>
+            </button>
+          </div>
         }
       >
         <div className="grid gap-6 lg:grid-cols-12">
@@ -769,6 +792,15 @@ export function InvigilatorConsole({
               Incidents ({incidents.length})
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleCopyStudentLink}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-300 transition-colors hover:bg-sky-500/25 whitespace-nowrap"
+          >
+            <QrCode className="h-3.5 w-3.5 shrink-0" />
+            <span>{copiedStudentLink ? 'Student Link Copied!' : 'Copy Student Self-Scan Link'}</span>
+          </button>
 
           <button
             type="button"

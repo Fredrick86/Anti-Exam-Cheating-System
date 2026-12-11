@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminConsole } from './components/AdminConsole';
 import { AuthScreen } from './components/AuthScreen';
 import { InvigilatorConsole } from './components/InvigilatorConsole';
+import { StudentSelfCheckIn } from './components/StudentSelfCheckIn';
 import type {
   DisciplinaryIncident,
   ExamRoom,
@@ -41,6 +42,21 @@ export default function App() {
     loadCompletedSessions()
   );
   const [incidents, setIncidents] = useState<DisciplinaryIncident[]>(() => loadIncidents());
+  const [isStudentKiosk, setIsStudentKiosk] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('mode') === 'student' || window.location.hash === '#student';
+  });
+
+  useEffect(() => {
+    const handleStorageSync = () => {
+      setActiveSession(loadActiveSession());
+      setStudents(loadStudents());
+      setIncidents(loadIncidents());
+    };
+    window.addEventListener('storage', handleStorageSync);
+    return () => window.removeEventListener('storage', handleStorageSync);
+  }, []);
 
   const currentUser = (() => {
     if (!currentUserId) return null;
@@ -97,6 +113,21 @@ export default function App() {
     saveActiveSession(nextSession);
   };
 
+  const handleStudentSelfCheckInUpdate = (nextSession: ExamSession) => {
+    setActiveSession(nextSession);
+    saveActiveSession(nextSession);
+  };
+
+  const exitStudentMode = () => {
+    setIsStudentKiosk(false);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('mode');
+      url.hash = '';
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+
   const handleSaveCompletedSession = (finishedSession: ExamSession) => {
     if (currentUser?.role !== 'INVIGILATOR') return;
     const next = [finishedSession, ...completedSessions.filter((s) => s.id !== finishedSession.id)];
@@ -110,6 +141,17 @@ export default function App() {
     setIncidents(next);
     saveIncidents(next);
   };
+
+  if (isStudentKiosk) {
+    return (
+      <StudentSelfCheckIn
+        activeSession={activeSession}
+        students={students}
+        onSelfCheckInSessionUpdate={handleStudentSelfCheckInUpdate}
+        onExitStudentMode={exitStudentMode}
+      />
+    );
+  }
 
   if (!currentUser) {
     return <AuthScreen users={users} onAuthSuccess={handleAuthSuccess} />;

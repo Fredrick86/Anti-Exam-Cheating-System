@@ -22,8 +22,8 @@ import {
 const KEYS = {
   USERS: 'eims_users_v1',
   CURRENT_USER_ID: 'eims_current_user_id_v1',
-  STUDENTS: 'eims_students_v3',
-  STUDENTS_MASTER_SEEDED: 'eims_master_students_seeded_v3',
+  STUDENTS: 'eims_students_v5',
+  STUDENTS_MASTER_SEEDED: 'eims_master_students_seeded_v5',
   ROOMS: 'eims_rooms_v1',
   ROOMS_SEEDED: 'eims_rooms_seeded_v1',
   HALL_SETTINGS: 'eims_hall_settings_v1',

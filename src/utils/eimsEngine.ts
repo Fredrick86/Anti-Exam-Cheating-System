@@ -10,6 +10,7 @@ import type {
   UserAccount,
   UserRole,
 } from '../types/eims';
+import { IMPORTED_STUDENTS } from '../data/importedStudents';
 
 export const PRIMARY_ADMIN_EMAIL = 'group7b@gmail.com';
 export const PRIMARY_ADMIN_PASSWORD = '987654321';
@@ -291,13 +292,24 @@ export const MASTER_COMPUTER_SCIENCE_STUDENTS: ReadonlyArray<
 ];
 
 export function createSeedStudents(now = new Date().toISOString()): StudentRecord[] {
-  return MASTER_COMPUTER_SCIENCE_STUDENTS.map((student, index) => ({
-    id: `stu-${String(index + 1).padStart(3, '0')}`,
-    regNumber: student.regNumber,
-    fullName: student.fullName,
-    programme: student.programme,
-    createdAt: now,
-  }));
+  const importedByReg = new Map(
+    IMPORTED_STUDENTS.map((s) => [s.regNumber.trim().toUpperCase(), s])
+  );
+  return MASTER_COMPUTER_SCIENCE_STUDENTS.map((student, index) => {
+    const imported = importedByReg.get(student.regNumber.trim().toUpperCase());
+    const pct = imported?.attendancePercentage;
+    return {
+      id: imported?.id ?? `stu-${String(index + 1).padStart(3, '0')}`,
+      regNumber: student.regNumber,
+      fullName: student.fullName,
+      programme: student.programme,
+      hoursAttended: imported?.hoursAttended,
+      totalHours: imported?.totalHours,
+      attendancePercentage: pct,
+      eligible: typeof pct === 'number' ? pct > MIN_ATTENDANCE_PERCENTAGE : true,
+      createdAt: imported?.createdAt ?? now,
+    };
+  });
 }
 
 export interface AuthResult {
@@ -722,13 +734,22 @@ export function lookupCandidateForCheckIn(
     };
   }
 
+  const computedPct =
+    typeof student.attendancePercentage === 'number'
+      ? student.attendancePercentage
+      : typeof student.hoursAttended === 'number' &&
+        typeof student.totalHours === 'number' &&
+        student.totalHours > 0
+      ? Number(((student.hoursAttended / student.totalHours) * 100).toFixed(1))
+      : undefined;
+
   const isBarred =
-    student.eligible === false ||
-    (typeof student.attendancePercentage === 'number' &&
-      student.attendancePercentage <= MIN_ATTENDANCE_PERCENTAGE);
+    typeof computedPct === 'number'
+      ? computedPct <= MIN_ATTENDANCE_PERCENTAGE
+      : student.eligible === false;
 
   if (isBarred) {
-    const pct = student.attendancePercentage ?? 0;
+    const pct = computedPct ?? 0;
     const hoursInfo =
       typeof student.hoursAttended === 'number' && typeof student.totalHours === 'number'
         ? ` (${student.hoursAttended}/${student.totalHours} hrs)`
@@ -737,22 +758,22 @@ export function lookupCandidateForCheckIn(
     const alert: LiveAlert = {
       id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       type: 'ATTENDANCE_BARRED',
-      title: 'Attendance Barred Candidate Detected',
+      title: 'Attendance Below 25% Minimum',
       deskNumber: null,
       studentName: student.fullName,
       regNumber: student.regNumber,
       scannedPayload: rawPayload.trim(),
       timestamp: now,
       confidence: 100,
-      xaiReason: `Candidate ${student.fullName} (${student.regNumber}) has ${pct}% lecture attendance${hoursInfo}, which does not exceed the mandatory 25% minimum attendance threshold. Exam entry declined.`,
+      xaiReason: `Candidate ${student.fullName} (${student.regNumber}) is registered in the database, but attendance is ${pct}%${hoursInfo}, which is below the recommended 25% minimum.`,
       status: 'ACTIVE',
     };
 
     return {
       status: 'BARRED',
       regNumber: student.regNumber,
-      student,
-      message: `Entry declined: ${student.fullName} (${student.regNumber}) is BARRED due to ${pct}% attendance (>25% required).`,
+      student: { ...student, attendancePercentage: pct },
+      message: `Database record found for ${student.fullName} (${student.regNumber}), but attendance is ${pct}%${hoursInfo}, which is below the recommended 25% minimum.`,
       alert,
       session: {
         ...session,

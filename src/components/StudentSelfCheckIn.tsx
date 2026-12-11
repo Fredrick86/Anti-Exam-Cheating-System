@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   AlertOctagon,
-  ArrowLeft,
   CheckCircle2,
   MapPin,
   QrCode,
@@ -15,6 +14,7 @@ import {
   processQrScan,
 } from '../utils/eimsEngine';
 import { QrBadgesModal } from './QrBadgesModal';
+import { loadActiveSession, loadStudents } from '../utils/storage';
 import { QrScannerPanel } from './QrScannerPanel';
 
 interface StudentSelfCheckInProps {
@@ -48,7 +48,9 @@ export function StudentSelfCheckIn({
   const [isBadgesOpen, setIsBadgesOpen] = useState(false);
 
   const handleStudentScan = (payload: string, preferredDeskNumber?: number) => {
-    if (!activeSession) {
+    const latestSession = loadActiveSession() ?? activeSession;
+    const latestStudents = loadStudents();
+    if (!latestSession) {
       const msg =
         'No examination session is currently active in this hall. Please wait for the invigilator to open the session.';
       setLastResult({
@@ -65,7 +67,7 @@ export function StudentSelfCheckIn({
       return { ok: false, outcome: 'NO_SESSION', message: msg };
     }
 
-    const res = processQrScan(activeSession, students, payload, preferredDeskNumber);
+    const res = processQrScan(latestSession, latestStudents, payload, preferredDeskNumber);
     onSelfCheckInSessionUpdate(res.session);
     setRegInputValue('');
 
@@ -78,23 +80,42 @@ export function StudentSelfCheckIn({
     if (res.outcome === 'ASSIGNED' && res.student && res.assignedDeskNumber) {
       const assignedDesk = res.session.desks.find((d) => d.deskNumber === res.assignedDeskNumber);
       const deskLabel = formatDeskLabel(res.assignedDeskNumber);
+      const inMasterDb = latestStudents.some(
+        (s) => s.regNumber.trim().toUpperCase() === res.student!.regNumber.trim().toUpperCase()
+      );
+      const computedAttendance =
+        typeof res.student.attendancePercentage === 'number'
+          ? res.student.attendancePercentage
+          : typeof res.student.hoursAttended === 'number' &&
+            typeof res.student.totalHours === 'number' &&
+            res.student.totalHours > 0
+          ? Number(((res.student.hoursAttended / res.student.totalHours) * 100).toFixed(1))
+          : undefined;
+
+      const qualifiesForSuccessGreeting =
+        inMasterDb &&
+        typeof computedAttendance === 'number' &&
+        computedAttendance > MIN_ATTENDANCE_PERCENTAGE;
+
+      const successBannerTitle = qualifiesForSuccessGreeting
+        ? `SUCCESS IN YOUR EXAMS, ${res.student.fullName.toUpperCase()} — Proceed to ${deskLabel}`
+        : `Verified — Proceed Directly to ${deskLabel}`;
+
       setLastResult({
         ok: true,
         outcome: 'ASSIGNED',
-        title: `Verified — Proceed Directly to ${deskLabel}`,
-        reason: `Database record confirmed${
-          typeof res.student.attendancePercentage === 'number'
-            ? ` (${res.student.attendancePercentage}% attendance > ${MIN_ATTENDANCE_PERCENTAGE}%)`
-            : ''
-        }. Walk straight to ${deskLabel}; no door confirmation needed.`,
+        title: successBannerTitle,
+        reason: qualifiesForSuccessGreeting
+          ? `Master Database verified (${computedAttendance}% attendance > ${MIN_ATTENDANCE_PERCENTAGE}%). Proceed straight to ${deskLabel}; no door confirmation needed.`
+          : `Proceed straight to ${deskLabel}; no door confirmation needed.`,
         studentName: res.student.fullName,
         regNumber: res.student.regNumber,
-        attendancePct: res.student.attendancePercentage,
+        attendancePct: computedAttendance,
         deskLabel,
-        courseUnit: assignedDesk?.courseUnit ?? activeSession.courseUnit,
+        courseUnit: assignedDesk?.courseUnit ?? latestSession.courseUnit,
         timestamp: timeLabel,
       });
-      return { ok: true, outcome: res.outcome, message: res.message };
+      return { ok: true, outcome: res.outcome, message: successBannerTitle };
     }
 
     let failureTitle = 'Entry Blocked — Invalid Check-In';
@@ -144,14 +165,7 @@ export function StudentSelfCheckIn({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onExitStudentMode}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Staff / Invigilator Login</span>
-          </button>
+
         </div>
       </header>
 

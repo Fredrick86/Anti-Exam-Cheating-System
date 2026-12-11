@@ -1,6 +1,6 @@
 import type { StudentRecord } from "../types/eims";
 
-export const IMPORTED_STUDENTS: StudentRecord[] = [
+export const IMPORTED_STUDENTS: StudentRecord[] =  [
   {
     "id": "stu-seed-001",
     "regNumber": "IN13/00206/25",
@@ -149,9 +149,9 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "regNumber": "IN13/00127/25",
     "fullName": "Doreen Bahati",
     "programme": "B.Sc. Computer Science",
-    "hoursAttended": 27,
+    "hoursAttended": 9,
     "totalHours": 60,
-    "attendancePercentage": 45,
+    "attendancePercentage": 15,
     "eligible": false,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
@@ -207,7 +207,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 34,
     "totalHours": 60,
     "attendancePercentage": 57,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -273,7 +273,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 28,
     "totalHours": 60,
     "attendancePercentage": 47,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -427,7 +427,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 32,
     "totalHours": 60,
     "attendancePercentage": 53,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -438,7 +438,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 22,
     "totalHours": 60,
     "attendancePercentage": 37,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -504,7 +504,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 41,
     "totalHours": 60,
     "attendancePercentage": 68,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -658,7 +658,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 41,
     "totalHours": 60,
     "attendancePercentage": 68,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -669,7 +669,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 28,
     "totalHours": 60,
     "attendancePercentage": 47,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -691,7 +691,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 39,
     "totalHours": 60,
     "attendancePercentage": 65,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -757,7 +757,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 28,
     "totalHours": 60,
     "attendancePercentage": 47,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -779,7 +779,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 41,
     "totalHours": 60,
     "attendancePercentage": 68,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -823,7 +823,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 21,
     "totalHours": 60,
     "attendancePercentage": 35,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -845,7 +845,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 32,
     "totalHours": 60,
     "attendancePercentage": 53,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
@@ -878,7 +878,7 @@ export const IMPORTED_STUDENTS: StudentRecord[] = [
     "hoursAttended": 26,
     "totalHours": 60,
     "attendancePercentage": 43,
-    "eligible": false,
+    "eligible": true,
     "createdAt": "2026-12-10T00:00:00.000Z"
   },
   {
