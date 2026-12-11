@@ -15,6 +15,7 @@ export const PRIMARY_ADMIN_EMAIL = 'group7b@gmail.com';
 export const PRIMARY_ADMIN_PASSWORD = '987654321';
 export const DEFAULT_HALL_CAPACITY = 80;
 export const MAX_HALL_CAPACITY = 80;
+export const MIN_ATTENDANCE_PERCENTAGE = 25;
 
 export const PRESET_COURSE_UNITS = [
   'COMP 301 - System Analysis & Design',
@@ -723,7 +724,8 @@ export function lookupCandidateForCheckIn(
 
   const isBarred =
     student.eligible === false ||
-    (typeof student.attendancePercentage === 'number' && student.attendancePercentage < 75);
+    (typeof student.attendancePercentage === 'number' &&
+      student.attendancePercentage <= MIN_ATTENDANCE_PERCENTAGE);
 
   if (isBarred) {
     const pct = student.attendancePercentage ?? 0;
@@ -742,7 +744,7 @@ export function lookupCandidateForCheckIn(
       scannedPayload: rawPayload.trim(),
       timestamp: now,
       confidence: 100,
-      xaiReason: `Candidate ${student.fullName} (${student.regNumber}) has ${pct}% lecture attendance${hoursInfo}, below the mandatory 75% university threshold. Exam entry declined.`,
+      xaiReason: `Candidate ${student.fullName} (${student.regNumber}) has ${pct}% lecture attendance${hoursInfo}, which does not exceed the mandatory 25% minimum attendance threshold. Exam entry declined.`,
       status: 'ACTIVE',
     };
 
@@ -750,7 +752,7 @@ export function lookupCandidateForCheckIn(
       status: 'BARRED',
       regNumber: student.regNumber,
       student,
-      message: `Entry declined: ${student.fullName} (${student.regNumber}) is BARRED due to ${pct}% attendance (75% required).`,
+      message: `Entry declined: ${student.fullName} (${student.regNumber}) is BARRED due to ${pct}% attendance (>25% required).`,
       alert,
       session: {
         ...session,
