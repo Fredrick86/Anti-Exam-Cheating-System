@@ -33,14 +33,15 @@ export interface ExamRoom {
 export type DeskStatus = 'EMPTY' | 'VERIFIED' | 'ALERT';
 
 export interface UnitRosterEntry {
-  courseUnit: string()
+  courseUnit: string;
   regNumbers: string[];
 }
- 
+
 export interface DeskAssignment {
   deskNumber: number;
-  status: 'EMPTY' | 'VERIFIED' | 'ALERT'
+  status: DeskStatus;
   student: StudentRecord | null;
+  courseUnit?: string | null;
   checkedInAt: string | null;
   activeAlertIds: string[];
   confirmedIncidentCount: number;
@@ -77,6 +78,8 @@ export interface ExamSession {
   roomBuilding?: string;
   courseUnit: string;
   unitAttendanceList?: string[];
+  unitRosters?: UnitRosterEntry[];
+  columnsPerRow?: number;
   invigilatorEmail: string;
   invigilatorName: string;
   startedAt: string;

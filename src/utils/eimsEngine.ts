@@ -6,6 +6,7 @@ import type {
   ExamSession,
   LiveAlert,
   StudentRecord,
+  UnitRosterEntry,
   UserAccount,
   UserRole,
 } from '../types/eims';
@@ -508,22 +509,42 @@ export function parseAttendanceList(rawInput: string): string[] {
   return Array.from(normalizedSet);
 }
 
-function pickRandomEmptyDesk(
-  desks: DeskAssignment[],
-  preferredDeskNumber?: number
-): DeskAssignment | undefined {
-  if (preferredDeskNumber !== undefined) {
-    const preferred = desks.find(
-      (d) => d.deskNumber === preferredDeskNumber && d.status === 'EMPTY' && !d.student
-    );
-    if (preferred) return preferred;
-  }
+export const DEFAULT_HALL_COLUMNS = 8;
 
+function pickAntiCollusionDesk(
+  desks: DeskAssignment[],
+  candidateCourseUnit: string,
+  columnsPerRow = DEFAULT_HALL_COLUMNS,
+  preferredDeskNumber?: number,
+  useAntiCollusion = false
+): DeskAssignment | undefined {
   const emptyDesks = desks.filter((d) => d.status === 'EMPTY' && !d.student);
   if (emptyDesks.length === 0) return undefined;
 
-  const randomIndex = Math.floor(Math.random() * emptyDesks.length);
-  return emptyDesks[randomIndex];
+  if (preferredDeskNumber !== undefined) {
+    const preferred = emptyDesks.find((d) => d.deskNumber === preferredDeskNumber);
+    if (preferred) return preferred;
+  }
+
+  if (!useAntiCollusion) return emptyDesks[0];
+
+  const normalizedUnit = candidateCourseUnit.trim().toUpperCase();
+  const isSameUnitNeighbor = (deskNum: number): boolean => {
+    const colIndex = (deskNum - 1) % columnsPerRow;
+    const left = colIndex > 0 ? deskNum - 1 : null;
+    const right = colIndex < columnsPerRow - 1 ? deskNum + 1 : null;
+    return [left, right].some((n) => {
+      if (n === null) return false;
+      const neighbor = desks.find((d) => d.deskNumber === n);
+      return (
+        neighbor?.student !== null &&
+        (neighbor?.courseUnit ?? '').trim().toUpperCase() === normalizedUnit
+      );
+    });
+  };
+
+  const safeDesks = emptyDesks.filter((d) => !isSameUnitNeighbor(d.deskNumber));
+  return safeDesks.length > 0 ? safeDesks[0] : emptyDesks[0];
 }
 
 export function startEmptyExamSession(
@@ -532,7 +553,9 @@ export function startEmptyExamSession(
   hallCapacity: number,
   room: { roomCode: string; building: string } = { roomCode: 'TC 1', building: 'TC Building' },
   now = new Date().toISOString(),
-  unitAttendanceList: string[] = []
+  unitAttendanceList: string[] = [],
+  unitRosters: UnitRosterEntry[] = [],
+  columnsPerRow = DEFAULT_HALL_COLUMNS
 ): ExamSession {
   const normalizedList = Array.from(
     new Set(
@@ -548,6 +571,11 @@ export function startEmptyExamSession(
     roomBuilding: room.building.trim(),
     courseUnit: courseUnit.trim(),
     unitAttendanceList: normalizedList,
+    unitRosters: unitRosters.map((r) => ({
+      courseUnit: r.courseUnit.trim(),
+      regNumbers: Array.from(new Set(r.regNumbers.map((reg) => reg.trim().toUpperCase()).filter(Boolean))),
+    })),
+    columnsPerRow,
     invigilatorEmail: invigilator.email,
     invigilatorName: invigilator.fullName,
     startedAt: now,
@@ -642,6 +670,7 @@ export type CandidateLookupResult =
       regNumber: string;
       hasExamIdPrefix: boolean;
       student: StudentRecord;
+      matchedCourseUnit: string;
       suggestedDeskNumber: number;
       message: string;
       session: ExamSession;
@@ -730,7 +759,41 @@ export function lookupCandidateForCheckIn(
     };
   }
 
-  const attendanceList = session.unitAttendanceList ?? [];
+  let matchedCourseUnit = session.courseUnit;
+  const rosters = session.unitRosters ?? [];
+
+  if (rosters.length > 0) {
+    const matchedRoster = rosters.find((r) =>
+      r.regNumbers.some((enrolledReg) => enrolledReg.trim().toUpperCase() === regNumber)
+    );
+    if (!matchedRoster) {
+      const unitNames = rosters.map((r) => r.courseUnit).join(', ');
+      const alert: LiveAlert = {
+        id: `alt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'NOT_ENROLLED_IN_UNIT',
+        title: 'Candidate Not on Combined Hall Roster',
+        deskNumber: null,
+        studentName: student.fullName,
+        regNumber: student.regNumber,
+        scannedPayload: rawPayload.trim(),
+        timestamp: now,
+        confidence: 99,
+        xaiReason: `${student.fullName} (${student.regNumber}) is not listed on any active attendance roster in this hall (${unitNames}). Entry blocked.`,
+        status: 'ACTIVE',
+      };
+      return {
+        status: 'NOT_ENROLLED_IN_UNIT',
+        regNumber: student.regNumber,
+        student,
+        message: `Entry blocked: ${student.fullName} (${student.regNumber}) is not enrolled in ${unitNames}.`,
+        alert,
+        session: { ...session, alerts: [alert, ...session.alerts] },
+      };
+    }
+    matchedCourseUnit = matchedRoster.courseUnit;
+  }
+
+  const attendanceList = rosters.length > 0 ? [] : (session.unitAttendanceList ?? []);
   if (attendanceList.length > 0) {
     const isEnrolledInUnit = attendanceList.some(
       (enrolledReg) => enrolledReg.trim().toUpperCase() === regNumber
@@ -811,7 +874,7 @@ export function lookupCandidateForCheckIn(
     };
   }
 
-  const targetDesk = pickRandomEmptyDesk(session.desks, preferredDeskNumber);
+  const targetDesk = pickAntiCollusionDesk(session.desks, matchedCourseUnit, session.columnsPerRow ?? DEFAULT_HALL_COLUMNS, preferredDeskNumber, rosters.length > 0);
 
   if (!targetDesk) {
     return {
@@ -828,6 +891,7 @@ export function lookupCandidateForCheckIn(
     regNumber: student.regNumber,
     hasExamIdPrefix,
     student,
+    matchedCourseUnit,
     suggestedDeskNumber: targetDesk.deskNumber,
     message: `Verified ${student.fullName} (${student.regNumber}). Randomly assigned ${formatDeskLabel(targetDesk.deskNumber)}.`,
     session,
@@ -881,6 +945,7 @@ export function processQrScan(
           ...d,
           status: 'VERIFIED' as const,
           student: lookup.student,
+          courseUnit: lookup.matchedCourseUnit,
           checkedInAt: now,
         }
       : d

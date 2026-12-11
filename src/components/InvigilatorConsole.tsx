@@ -28,6 +28,7 @@ import type {
   ExamSession,
   HallSettings,
   StudentRecord,
+  UnitRosterEntry,
   UserAccount,
 } from '../types/eims';
 import {
@@ -92,8 +93,29 @@ export function InvigilatorConsole({
   const [customUnit, setCustomUnit] = useState('');
   const [unitError, setUnitError] = useState<string | null>(null);
   const [attendanceListText, setAttendanceListText] = useState('');
+  const [combinedRosters, setCombinedRosters] = useState<UnitRosterEntry[]>([]);
   const parsedAttendanceRegs = useMemo(() => parseAttendanceList(attendanceListText), [attendanceListText]);
   const handleAttendanceFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; if (!f) return; const txt = await f.text(); setAttendanceListText(p => p.trim() ? `${p.trim()}\n${txt}` : txt); e.target.value = ''; };
+
+  const handleAddCombinedUnit = () => {
+    setUnitError(null);
+    const unitName = selectedPresetUnit === '__CUSTOM__' ? customUnit.trim() : selectedPresetUnit;
+    if (!unitName || unitName.length < 4) {
+      setUnitError('Enter a valid course unit before adding to the combined hall.');
+      return;
+    }
+    if (parsedAttendanceRegs.length === 0) {
+      setUnitError('Combined hall mode requires at least 1 registration number on the unit roster so the engine knows which paper each candidate sits.');
+      return;
+    }
+    if (combinedRosters.some((r) => r.courseUnit.toUpperCase() === unitName.toUpperCase())) {
+      setUnitError(`"${unitName}" is already added to this combined hall.`);
+      return;
+    }
+    setCombinedRosters((prev) => [...prev, { courseUnit: unitName, regNumbers: parsedAttendanceRegs }]);
+    setAttendanceListText('');
+    setCustomUnit('');
+  };
 
   // Edge AI Telemetry Simulator state
   const [telemetryDesk, setTelemetryDesk] = useState<number>(1);
@@ -198,21 +220,34 @@ export function InvigilatorConsole({
       return;
     }
 
-    const chosenUnit =
+    const activeUnitInput =
       selectedPresetUnit === '__CUSTOM__' ? customUnit.trim() : selectedPresetUnit;
 
-    if (!chosenUnit || chosenUnit.length < 4) {
+    let finalRosters: UnitRosterEntry[] = [...combinedRosters];
+    if (finalRosters.length > 0 && parsedAttendanceRegs.length > 0 && activeUnitInput.length >= 4) {
+      if (!finalRosters.some((r) => r.courseUnit.toUpperCase() === activeUnitInput.toUpperCase())) {
+        finalRosters.push({ courseUnit: activeUnitInput, regNumbers: parsedAttendanceRegs });
+      }
+    }
+
+    const sessionLabel =
+      finalRosters.length > 0
+        ? finalRosters.map((r) => r.courseUnit.split(' - ')[0].trim()).join(' + ')
+        : activeUnitInput;
+
+    if (!sessionLabel || sessionLabel.length < 4) {
       setUnitError('Please select a Course Unit or enter a valid custom unit code and title.');
       return;
     }
 
     const newSession = startEmptyExamSession(
-      chosenUnit,
+      sessionLabel,
       currentUser,
       hallSettings.capacity,
       { roomCode: selectedRoom.roomCode, building: selectedRoom.building },
       new Date().toISOString(),
-      parsedAttendanceRegs
+      finalRosters.length > 0 ? [] : parsedAttendanceRegs,
+      finalRosters
     );
     onUpdateSession(newSession);
     setActiveTab('hall');
@@ -481,9 +516,42 @@ export function InvigilatorConsole({
                   placeholder="Paste enrolled registration numbers (one per line or CSV)..."
                   className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 font-mono text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-slate-400">
-                  {parsedAttendanceRegs.length > 0 ? `${parsedAttendanceRegs.length} enrolled student(s) loaded for ${selectedPresetUnit}.` : 'Leave blank to allow all institution students, or upload unit roster.'}
-                </p>
+                <div className="mt-1.5 flex items-center justify-between gap-2">
+                  <p className="text-[11px] text-slate-400">
+                    {parsedAttendanceRegs.length > 0
+                      ? `${parsedAttendanceRegs.length} student(s) ready.`
+                      : 'Leave blank for single-unit open hall, or load roster.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddCombinedUnit}
+                    className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    + Add Unit to Combined Hall
+                  </button>
+                </div>
+
+                {combinedRosters.length > 0 && (
+                  <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3">
+                    <p className="text-[11px] font-semibold text-emerald-300">
+                      Combined Hall Anti-Collusion Active ({combinedRosters.length} unit{combinedRosters.length > 1 ? 's' : ''})
+                    </p>
+                    <ul className="mt-1.5 space-y-1">
+                      {combinedRosters.map((r) => (
+                        <li key={r.courseUnit} className="flex items-center justify-between text-xs text-slate-200">
+                          <span className="truncate pr-2">{r.courseUnit} ({r.regNumbers.length})</span>
+                          <button
+                            type="button"
+                            onClick={() => setCombinedRosters((prev) => prev.filter((item) => item.courseUnit !== r.courseUnit))}
+                            className="text-[11px] text-rose-400 hover:text-rose-300"
+                          >
+                            Remove
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
 
               <button
