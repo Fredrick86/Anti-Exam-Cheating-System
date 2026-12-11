@@ -1,3 +1,4 @@
+import { postAtomicViolation } from '../utils/wifiSync';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertOctagon,
@@ -129,16 +130,12 @@ export function OnlineExamPortal({
         );
       }
 
-      if (activeSession) {
-        const res = recordOnlineExamViolation(
-          activeSession,
-          candidate,
-          type,
-          isTabExit ? `${detail} — Exam auto-submitted & locked` : detail,
-          next
-        );
-        onSessionUpdate(res.session);
-      }
+      void postAtomicViolation({
+        regNumber: candidate.regNumber,
+        type,
+        detail: isTabExit ? `${detail} — Exam auto-submitted & locked` : detail,
+        strikeCount: next,
+      });
       return next;
     });
   };

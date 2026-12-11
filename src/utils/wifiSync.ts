@@ -85,3 +85,44 @@ export function subscribeToWifiSync(
     es.close();
   };
 }
+
+export async function postAtomicCheckIn(
+  payload: string,
+  preferredDeskNumber?: number
+): Promise<{
+  ok: boolean;
+  outcome: string;
+  message: string;
+  assignedDeskNumber?: number;
+  student?: StudentRecord;
+  session?: ExamSession;
+} | null> {
+  try {
+    const res = await fetch('/api/sync/checkin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payload, preferredDeskNumber }),
+    });
+    if (!res.ok && res.status !== 409) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+export async function postAtomicViolation(data: {
+  regNumber: string;
+  type: 'TAB_SWITCH_VIOLATION' | 'ONLINE_COPY_ATTEMPT';
+  detail: string;
+  strikeCount: number;
+}): Promise<void> {
+  try {
+    await fetch('/api/sync/violation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+  } catch {
+    // Ignore network hiccups gracefully
+  }
+}

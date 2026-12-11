@@ -4,6 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
+import { createSeedStudents, processQrScan, recordOnlineExamViolation } from './src/utils/eimsEngine.ts';
+import type { ExamSession, StudentRecord } from './src/types/eims.ts';
 
 dotenv.config();
 
@@ -60,12 +62,12 @@ async function startServer() {
   }
 
   let sharedSyncState: {
-    activeSession: unknown;
-    students: unknown;
+    activeSession: ExamSession | null;
+    students: StudentRecord[];
     updatedAt: number;
   } = {
     activeSession: null,
-    students: null,
+    students: createSeedStudents(),
     updatedAt: 0,
   };
 
@@ -103,12 +105,94 @@ async function startServer() {
     };
     sharedSyncState = {
       activeSession:
-        body.activeSession !== undefined ? body.activeSession : sharedSyncState.activeSession,
-      students: body.students !== undefined ? body.students : sharedSyncState.students,
+        body.activeSession !== undefined
+          ? (body.activeSession as ExamSession | null)
+          : sharedSyncState.activeSession,
+      students:
+        Array.isArray(body.students) && body.students.length > 0
+          ? (body.students as StudentRecord[])
+          : sharedSyncState.students,
       updatedAt: Date.now(),
     };
     broadcastSync();
     res.json({ ok: true, updatedAt: sharedSyncState.updatedAt });
+  });
+
+
+  // Atomic Student Self-Scan endpoint (prevents race conditions under 2,000+ concurrent scans)
+  app.post('/api/sync/checkin', (req, res) => {
+    const { payload, preferredDeskNumber } = (req.body ?? {}) as {
+      payload?: string;
+      preferredDeskNumber?: number;
+    };
+
+    if (!sharedSyncState.activeSession) {
+      res.status(409).json({ ok: false, outcome: 'NO_SESSION', message: 'No active examination session.' });
+      return;
+    }
+
+    const result = processQrScan(
+      sharedSyncState.activeSession,
+      sharedSyncState.students,
+      String(payload ?? ''),
+      preferredDeskNumber
+    );
+
+    sharedSyncState = {
+      ...sharedSyncState,
+      activeSession: result.session,
+      updatedAt: Date.now(),
+    };
+    broadcastSync();
+
+    res.json({
+      ok: result.outcome === 'ASSIGNED',
+      outcome: result.outcome,
+      message: result.message,
+      assignedDeskNumber: result.assignedDeskNumber,
+      student: result.student,
+      session: result.session,
+    });
+  });
+
+  // Atomic Online Exam Violation endpoint (tiny payload, zero full-session overwrites)
+  app.post('/api/sync/violation', (req, res) => {
+    const { regNumber, type, detail, strikeCount } = (req.body ?? {}) as {
+      regNumber?: string;
+      type?: 'TAB_SWITCH_VIOLATION' | 'ONLINE_COPY_ATTEMPT';
+      detail?: string;
+      strikeCount?: number;
+    };
+
+    if (!sharedSyncState.activeSession || !regNumber) {
+      res.json({ ok: false });
+      return;
+    }
+
+    const student = sharedSyncState.students.find(
+      (s) => s.regNumber.trim().toUpperCase() === regNumber.trim().toUpperCase()
+    );
+
+    if (!student) {
+      res.json({ ok: false });
+      return;
+    }
+
+    const resViolation = recordOnlineExamViolation(
+      sharedSyncState.activeSession,
+      student,
+      type ?? 'TAB_SWITCH_VIOLATION',
+      detail ?? 'Mobile exam proctoring violation',
+      strikeCount ?? 1
+    );
+
+    sharedSyncState = {
+      ...sharedSyncState,
+      activeSession: resViolation.session,
+      updatedAt: Date.now(),
+    };
+    broadcastSync();
+    res.json({ ok: true });
   });
 
   app.get('/api/sync/stream', (req, res) => {
@@ -246,7 +330,7 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { maxAge: '1y', immutable: true }));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });

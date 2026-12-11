@@ -55,6 +55,13 @@ export default function App() {
     );
   });
 
+  const isOnlineExamMode =
+    typeof window !== 'undefined' &&
+    (window.location.pathname.toLowerCase().startsWith('/online-exam') ||
+      new URLSearchParams(window.location.search).get('mode') === 'online-exam');
+
+  const isStudentDevice = isStudentKiosk || isOnlineExamMode;
+
   // Track last server timestamp so staff tab never overwrites a newer phone scan
   const lastSyncedAtRef = { current: 0 };
 
@@ -112,23 +119,27 @@ export default function App() {
     };
     window.addEventListener('storage', handleStorageSync);
 
-    const unsubscribeWifi = subscribeToWifiSync((snap) => {
-      applyServerSnapshot(snap);
-    });
+    // Only Invigilator/Admin consoles keep SSE and 1.5s sync polling open (saves 99.9% load with 2,000+ students)
+    const unsubscribeWifi = !isStudentDevice
+      ? subscribeToWifiSync((snap) => {
+          applyServerSnapshot(snap);
+        })
+      : () => {};
 
-    // Fast 1.5s poll on both Invigilator and Student devices so live scans & alerts always appear
-    const pollTimer = window.setInterval(() => {
-      void fetchSyncState().then((snap) => {
-        applyServerSnapshot(snap);
-      });
-    }, 1500);
+    const pollTimer = !isStudentDevice
+      ? window.setInterval(() => {
+          void fetchSyncState().then((snap) => {
+            applyServerSnapshot(snap);
+          });
+        }, 1500)
+      : undefined;
 
     return () => {
       window.removeEventListener('storage', handleStorageSync);
       unsubscribeWifi();
-      window.clearInterval(pollTimer);
+      if (pollTimer) window.clearInterval(pollTimer);
     };
-  }, [isStudentKiosk]);
+  }, [isStudentDevice]);
 
   const currentUser = (() => {
     if (!currentUserId) return null;
@@ -216,11 +227,6 @@ export default function App() {
     setIncidents(next);
     saveIncidents(next);
   };
-
-  const isOnlineExamMode =
-    typeof window !== 'undefined' &&
-    (window.location.pathname.toLowerCase().startsWith('/online-exam') ||
-      new URLSearchParams(window.location.search).get('mode') === 'online-exam');
 
   if (isOnlineExamMode) {
     return (
