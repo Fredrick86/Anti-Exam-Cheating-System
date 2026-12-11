@@ -1192,9 +1192,16 @@ export function InvigilatorConsole({
 
                       {desk.student ? (
                         <div className="mt-3">
-                          <p className="truncate text-sm font-bold text-white">
-                            {desk.student.fullName}
-                          </p>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="truncate text-sm font-bold text-white">
+                              {desk.student.fullName}
+                            </p>
+                            {desk.courseUnit && (
+                              <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300 border border-sky-500/30">
+                                {desk.courseUnit.split(' - ')[0].trim()}
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-0.5 font-mono text-xs text-emerald-300 tabular-nums">
                             {desk.student.regNumber}
                           </p>

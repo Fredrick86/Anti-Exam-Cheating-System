@@ -272,3 +272,49 @@ test('buildAttendanceReportData exports checked-in candidates and 80-desk summar
   assert.equal(report.rows[0].programme, 'B.Sc. Computer Science');
   assert.equal(report.rows[1].fullName, 'Maxwel Kimaiyo Wafula');
 });
+
+test('combined hall multi-unit seating separates same-unit neighbors and blocks unlisted candidates', () => {
+  const users = createSeedUsers();
+  const invig = registerInvigilatorAccount(users, 'Invigilator Two', 'inv2@uni.edu', 'pass1234').user!;
+  const students = createSeedStudents();
+
+  const unitA = 'COMP 301 - System Analysis & Design';
+  const unitB = 'COMP 305 - Database Systems';
+
+  const session = startEmptyExamSession(
+    'COMP 301 + COMP 305',
+    invig,
+    16,
+    { roomCode: 'TC 2', building: 'TC Building' },
+    new Date().toISOString(),
+    [],
+    [
+      { courseUnit: unitA, regNumbers: ['IN13/00046/25', 'IN13/00128/25'] },
+      { courseUnit: unitB, regNumbers: ['IN13/00206/25'] },
+    ],
+    8
+  );
+
+  // 1. First COMP 301 candidate takes Desk 01
+  const s1 = processQrScan(session, students, 'EXAMID:IN13/00046/25');
+  assert.equal(s1.outcome, 'ASSIGNED');
+  assert.equal(s1.assignedDeskNumber, 1);
+  assert.equal(s1.session.desks[0].courseUnit, unitA);
+
+  // 2. Second COMP 301 candidate must skip Desk 02 (adjacent to Desk 01) and take Desk 03
+  const s2 = processQrScan(s1.session, students, 'EXAMID:IN13/00128/25');
+  assert.equal(s2.outcome, 'ASSIGNED');
+  assert.equal(s2.assignedDeskNumber, 3);
+  assert.equal(s2.session.desks[2].courseUnit, unitA);
+
+  // 3. COMP 305 candidate safely fills the interleaved Desk 02 between them
+  const s3 = processQrScan(s2.session, students, 'EXAMID:IN13/00206/25');
+  assert.equal(s3.outcome, 'ASSIGNED');
+  assert.equal(s3.assignedDeskNumber, 2);
+  assert.equal(s3.session.desks[1].courseUnit, unitB);
+
+  // 4. Student not listed on either unit roster is blocked
+  const blocked = processQrScan(s3.session, students, 'EXAMID:IN13/00186/25');
+  assert.equal(blocked.outcome, 'NOT_ENROLLED_IN_UNIT');
+  assert.equal(blocked.alert?.type, 'NOT_ENROLLED_IN_UNIT');
+});
